@@ -572,7 +572,7 @@ const R = [
  {n:'M起司番茄',c:'義大利麵',t:HOT,p:'麵盤',s:[['spaghetti','200g'],['bacon','10片 · 35g'],['tomato','90cc杓 大1匙 · 130g'],['stock',ST],'IH',['olive',OL],['cheese',C]]},
  {n:'M辣海瓜',c:'義大利麵',t:HOT,p:'麵盤',s:[['spaghetti','200g'],['clams','13個 · 130g'],['spicy','30cc匙 1匙 · 30g'],['clamjuice','20cc匙 1匙 · 20g'],['stock',ST],'IH',['olive',OL],['parsley',P]]},
  {n:'M肉醬蘑菇',c:'義大利麵',t:HOT,p:'麵盤',s:[['spaghetti','200g'],['meat','50cc杓 2匙 · 150g'],['mushroom','30cc匙 1匙 · 30g'],['stock',ST],'IH',['cheese',C]]},
- {n:'M檸檬',nw:1,tip:'新食材位置：油菜花在麵區冰箱（牛肚・甘藍下面，直接拿）；魩仔魚在檯面最右邊（松露下面，用完去麵區冰箱油菜花旁邊補貨）；檸檬汁在檯面最右邊最下面（IH 後加 2 匙，點兩下）。',c:'義大利麵',t:HOT,p:'麵盤',s:[['spaghetti','1包 · 200g'],['rapeseed','50g'],['whitebait','50cc匙 1匙 · 30g'],['milkveg','90cc杓 約1匙 · 90g'],['stock',ST],'IH',['lemon','蒜泥匙 2匙 · 10g','keep']]},
+ {n:'M檸檬',nw:1,tip:'新食材位置：油菜花在麵區冰箱（牛肚・甘藍下面，直接拿）；魩仔魚在檯面最右邊（松露下面，用完去麵區冰箱油菜花旁邊補貨）；抓麵時不用加檸檬汁。',c:'義大利麵',t:HOT,p:'麵盤',s:[['spaghetti','1包 · 200g'],['rapeseed','50g'],['whitebait','50cc匙 1匙 · 30g'],['milkveg','90cc杓 約1匙 · 90g'],['stock',ST],'IH',['lemon','蒜泥匙 2匙 · 10g']]},
  {n:'M墨魚',c:'義大利麵',t:HOT,p:'麵盤',s:[['spaghetti','200g'],['squid','8個 · 約48g'],['ink','30cc杓 1匙 · 35g'],['vegsauce','D匙 大1匙 · 30g'],['stock',ST],'IH',['olive',OL],['parsley',P]]},
 ];
 const CATS=[...new Set(R.map(r=>r.c))];
@@ -1176,7 +1176,7 @@ const CHANGES=[
  {ico:'💾',t:'自動存檔',d:'營業到一半離開也沒關係，回來按「開始營業」就從剛剛的時間、客人、點單、食材和分數繼續。'},
  {ico:'📅',t:'顯示第幾天',d:'營業中畫面上會一直顯示今天是第幾天。'},
  {ico:'🧊',t:'位置調整',d:'檯面的「野白」改名「白醬」。麵區冰箱：雞肉・培根・蘑菇醬 變成小方格（排成一直列），其他格子變大。',slots:['milkveg_k','chicken_f','bacon_f','mush_f']},
- {ico:'🍋',t:'M檸檬 加檸檬汁',d:'M檸檬 最後要加檸檬汁 2 匙（檯面最右邊最下面，點兩下）。',slots:['lemon']},
+ {ico:'🍋',t:'M檸檬 不用加檸檬汁',d:'M檸檬 抓麵的時候不用加檸檬汁。'},
 ];
 function showChanges(){
   store.set('seenVer',CHANGES_VER);
