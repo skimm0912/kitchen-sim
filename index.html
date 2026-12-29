@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Bếp mô phỏng 2D</title>
+<meta name="claude:search" content="Game mô phỏng bếp 2D nhìn từ trên xuống: chạm để đầu bếp đi lại, lấy hàng ở tủ 冷藏, 冷凍, 還沒退冰, 退冰, có bài tập đi lấy đồ cho người mới, mỗi ca nấu một khu 麵區 hoặc Pizza區, nấu xong là có điểm. Một ca 5 phút. Có thêm chế độ 3D góc nhìn thứ nhất: tự đi trong bếp, mở tủ có ngăn trên và ngăn dưới. 廚房出餐練習 披薩廚房 kitchen simulator.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bếp mô phỏng">
+<meta name="theme-color" content="#1d4a4d">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800&family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--ink:#22303a;--bar:#1d4a4d;--red:#b8412f;--paper:#fffdf8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bar);color:var(--ink);font:500 16px/1.4 "Be Vietnam Pro","Noto Sans TC",system-ui,sans-serif}
+#app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+button{font:inherit;font-weight:700;color:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:12px;background:var(--paper);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #f2a08e;outline-offset:2px}
+.red{background:var(--red);color:#fff}
+#bar,#dock{color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#bar b{font-size:20px;font-variant-numeric:tabular-nums}
+#bar{flex-wrap:nowrap}#bar button,#bar b{white-space:nowrap;flex:none}#bar button{padding-inline:11px}#bar span{font-size:14px;line-height:1.2}#bar span:empty:not(.sp){display:none}
+#bar .sp{flex:1}
+#bar button,#dock button{color:var(--ink)}
+#bar button.red{color:#fff}
+#stage{flex:1;position:relative;min-height:0;background:#e9e4d8;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#map text{font-family:"Noto Sans TC","Be Vietnam Pro",sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:#fff}
+iframe.on{visibility:visible}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:92%;width:max-content;background:var(--ink);color:#fff;border-radius:12px;padding:8px 14px;font-weight:700;z-index:3;pointer-events:none;opacity:0;transition:opacity .2s}
+#toast.on{opacity:1}
+#dock .go{display:flex;gap:8px;width:100%}
+#dock .go button{flex:1;padding:8px 6px}
+#hand,#low{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}
+#hand{min-height:44px}
+#low button{background:#f6d3cb;font-size:14px;padding:6px 10px}
+#low button.out{background:var(--red);color:#fff}
+#panel{position:absolute;inset:0;z-index:4;overflow:auto;padding:16px;display:flex;background:rgb(29 74 77/.55)}
+#box{margin:auto;width:100%;max-width:440px;background:var(--paper);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 0 rgb(0 0 0/.18)}
+#box button:not(.red){background:#e3eeed}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:800}p,ul{margin:0}.sm{font-size:14px;margin-top:-6px}[data-go].dim{opacity:.35}
+.zone h2,#box>h2{margin:0;font-size:20px;line-height:1.2}
+#coach{background:#ffe9a8;color:#3d2f00;padding:10px 14px;font-weight:700;line-height:1.35}
+.hl{outline:4px solid #f0b400;outline-offset:2px;animation:hl 1s infinite alternate}@keyframes hl{to{outline-color:#fff6d6}}
+#ptr path{animation:bob .6s infinite alternate ease-in-out}@keyframes bob{to{transform:translateY(-14px)}}
+.zone{display:flex;flex-direction:column;gap:8px;border-top:2px solid #e3dccb;padding-top:12px}.zone h2{margin:0;font-size:20px;line-height:1.2}.zone .sm{margin:0}
+.two{display:flex;gap:8px}.two button{flex:1}ul{padding-left:20px}
+.pulse{animation:pu 1s infinite alternate}@keyframes pu{to{opacity:.25}}
+#v3{position:absolute;inset:0;overflow:hidden;background:#eef0ee}#v3 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#v3 .stick{position:absolute;left:16px;top:calc(100% - 120px);width:104px;height:104px;border-radius:50%;background:rgb(34 48 58/.28);border:3px solid rgb(255 255 255/.75);pointer-events:none}
+#v3 .knob{position:absolute;left:27px;top:27px;width:44px;height:44px;border-radius:50%;background:#fffdf8;box-shadow:0 2px 6px rgb(0 0 0/.3)}
+#v3 .act{position:absolute;right:14px;bottom:22px;max-width:52%;min-height:60px;padding:10px 18px;border-radius:18px;background:#f0b400;color:#22303a;font-size:17px;line-height:1.2;box-shadow:0 4px 0 rgb(0 0 0/.25)}
+#v3 .way{position:absolute;right:10px;top:42%;background:#f0b400;color:#22303a;font-weight:700;font-size:15px;border-radius:12px;padding:8px 12px;pointer-events:none}#v3 .way.l{right:auto;left:10px}
+#v3 .dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;border:2px solid #22303a;pointer-events:none}
+@media (max-height:480px) and (orientation:landscape){#bar,#dock{padding-block:4px}#dock{flex-wrap:nowrap;overflow-x:auto}#dock .go{width:auto;flex:none}#dock .go button{flex:none;padding-inline:14px}#hand,#low{flex-wrap:nowrap;flex:none}#coach{padding-block:4px;font-size:14px}#v3 .stick{top:calc(100% - 112px)}}
+#box .two button.sel{background:#22303a;color:#fff}
+@media(prefers-reduced-motion:reduce){.pulse,.hl,#ptr path{animation:none}}
+</style></head><body>
+<div id="app">
+  <div id="bar" hidden></div>
+  <div id="coach" role="status" hidden></div>
+  <div id="stage">
+    <svg id="map" role="img" aria-label="Sơ đồ bếp"></svg>
+    <div id="v3" hidden><div class="dot"></div><div class="stick"><div class="knob"></div></div><div class="way" hidden></div><button class="act" hidden></button></div>
+    <iframe id="pizza" title="Khu pizza"></iframe>
+    <iframe id="pasta" title="Khu mì"></iframe>
+    <div id="toast" role="status"></div>
+    <div id="panel"><div id="box"></div></div>
+  </div>
+  <div id="dock" hidden>
+    <div class="go"><button data-to="pasta">麵區</button><button data-to="pizza">Pizza區</button></div>
+    <div id="hand"></div><div id="low"></div>
+  </div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const Z={pasta:'麵區',pizza:'Pizza區'};
+const SHIFT=300, SPEED=430;
+
+/* ---------- Sơ đồ bếp: toạ độ = 0.8 x điểm ảnh của 廚房配置圖 (bản 29/12/2026) ---------- */
+// w = ngăn chứa hàng: [tên ngắn, tên đầy đủ, màu]. 上層/下層 đúng như sơ đồ ghi (冷凍 nhỏ và 退冰 vẽ 下層 ở phía trên)
+const UP=', ngăn trên (上層)',DN=', ngăn dưới (下層)';
+const W={
+  Au:['冷藏 上層','冷藏 cạnh SD 區'+UP,'cold'], Ad:['冷藏 下層','冷藏 cạnh SD 區'+DN,'cold'], F:['冷凍 下層','冷凍 nhỏ'+DN,'ice'],
+  L1u:['tủ lớn 冷藏 上層','tủ lớn phần 冷藏'+UP,'cold'], L1d:['tủ lớn 冷藏 下層','tủ lớn phần 冷藏'+DN,'cold'],
+  L2:['tủ lớn 還沒退冰 上層','tủ lớn phần 還沒退冰'+UP,'thaw'], L3:['tủ lớn 冷凍 上層','tủ lớn phần 冷凍'+UP,'ice'],
+  Tu:['退冰 上層','退冰'+UP,'thaw'], Td:['退冰 下層','退冰'+DN,'thaw']};
+// Hàng lấy được. r = [x,y,w,h], at = chỗ đứng, to = {khu: mã nguyên liệu trong game của khu đó}, vt = chữ dọc
+const ITEMS={
+  white:  {w:'Au',zh:'白醬',  vi:'sốt trắng',   r:[[229,153,46,74]],at:[252,338],to:{pasta:'milkveg'},box:'box'},
+  psauce: {w:'Au',zh:'Pizza醬',vi:'sốt pizza',  r:[[278,153,46,74]],at:[301,338],to:{pizza:'sauce'},box:'rbox'},
+  red:    {w:'Ad',zh:'紅醬',vi:'sốt đỏ',   r:[[274,234,50,74]],at:[299,338],to:{pasta:'tomato'},box:'rbox',sub:'大桶'},
+  yolk:   {w:'Au',zh:'蛋黃液',vi:'lòng đỏ trứng',r:[[330,153,37,74]],at:[348,338],to:{pasta:'eggcream'},box:'box',vt:1},
+  cream:  {w:'Au',zh:'鮮奶油',vi:'kem tươi',    r:[[370,153,37,74]],at:[388,338],to:{pasta:'cream'},box:'box',vt:1},
+  carbo:  {w:'Au',zh:'卡波',  vi:'phô mai 卡波', r:[[411,151,101,78]],at:[460,338],to:{pizza:'mascarpone'}},
+  foca:   {w:'Ad',zh:'佛卡',  vi:'bột 佛卡',     r:[[332,254,54,54],[394,254,54,54],[456,254,54,54]],at:[420,338],to:{pizza:'fdough'},ordered:true,box:'box'},
+  crust:  {w:'F',zh:'Pizza 皮',vi:'đế pizza',  r:[[139,365,87,80],[226,365,99,80]],at:[352,405],to:{pizza:'crust'}},
+  cheese: {w:'L1u',zh:'起司條',vi:'phô mai sợi', r:[[65,569,91,79],[156,569,96,79]],at:[462,610],to:{pizza:'cheese'}},
+  egg:    {w:'L1u',zh:'半熟蛋',vi:'trứng lòng đào',r:[[65,648,91,83]],at:[462,690],to:{pizza:'egg'}},
+  msoup:  {w:'L1d',zh:'鮮菇湯',vi:'súp nấm',     r:[[252,569,94,54]],at:[462,600],to:{pasta:'mush_soup'}},
+  ssoup:  {w:'L1d',zh:'海鮮湯',vi:'súp hải sản', r:[[252,623,94,54]],at:[462,650],to:{pasta:'seafood_soup'}},
+  psoup:  {w:'L1d',zh:'南瓜湯',vi:'súp bí đỏ',   r:[[252,677,94,54]],at:[462,704],to:{pasta:'pumpkin_soup'}},
+  garlic: {w:'L2',zh:'蒜奶油',vi:'bơ tỏi',      r:[[156,731,48,80]],at:[462,780],to:{pasta:'garlic_butter',pizza:'garlicButter'},vt:1},
+  sprout: {w:'L2',zh:'甘藍',  vi:'bắp cải tí hon',r:[[65,811,91,82]],at:[462,850],to:{pasta:'sprouts'}},
+  pepper: {w:'L2',zh:'黑胡椒',vi:'tiêu đen',    r:[[156,811,48,82]],at:[462,840],to:{pasta:'pepper'},vt:1},
+  powder: {w:'L3',zh:'起司粉',vi:'phô mai bột', r:[[65,974,51,81]],at:[462,878],to:{pasta:'cheese',pizza:'cheesePowder'},vt:1},
+  mozz:   {w:'L3',zh:'馬自拉片',vi:'mozzarella lát',r:[[116,974,40,81]],at:[462,878],to:{pizza:'mozz'},vt:1},
+  rape:   {w:'Tu',zh:'油菜花',vi:'hoa cải',      r:[[593,1174,62,50]],at:[682,1150],to:{pasta:'rapeseed',pizza:'rapeflower'}},
+  pesto:  {w:'Tu',zh:'青醬',  vi:'sốt pesto',    r:[[531,1174,62,50]],at:[682,1150],to:{pasta:'pesto',pizza:'pesto'}},
+  spicy:  {w:'Tu',zh:'辣醬',  vi:'sốt cay',      r:[[469,1174,62,50]],at:[682,1150],to:{pasta:'spicy'}},
+  saus:   {w:'Tu',zh:'辣腸',  vi:'xúc xích cay', r:[[593,1112,62,62]],at:[682,1143],to:{pizza:'sausage'}},
+  mush:   {w:'Tu',zh:'蘑菇',  vi:'nấm',          r:[[531,1112,62,62]],at:[682,1143],to:{pasta:'mushroom'}},
+  bacon:  {w:'Tu',zh:'培根',  vi:'thịt xông khói',r:[[469,1112,62,62]],at:[682,1143],to:{pasta:'bacon',pizza:'bacon'}},
+  chick:  {w:'Tu',zh:'雞丁',  vi:'gà miếng',     r:[[469,1062,186,50]],at:[682,1087],to:{pasta:'chicken'}},
+  mentai: {w:'Td',zh:'明太子',vi:'trứng cá cay', r:[[577,1019,71,37]],at:[682,1037],to:{pasta:'mentaiko'},box:'tbox'},
+  tripe:  {w:'Td',zh:'牛肚',  vi:'dạ dày bò',    r:[[577,966,71,39]],at:[682,985],to:{pasta:'tripe'},box:'tbox'},
+  broc:   {w:'Td',zh:'花椰菜',vi:'súp lơ xanh',  r:[[469,958,103,55]],at:[682,985],to:{pasta:'broccoli'}},
+  shrimp: {w:'Td',zh:'甜蝦',  vi:'tôm ngọt',     r:[[577,908,71,42]],at:[682,929],to:{pasta:'shrimp'},box:'tbox'},
+  clam:   {w:'Td',zh:'海瓜子',vi:'nghêu',        r:[[469,900,103,58]],at:[682,929],to:{pasta:'clams'}}
+};
+const SPOT={pasta:[955,784],pizza:[1364,800]};
+const SOLID=[[139,149,375,163],[514,170,168,85],[139,365,186,160],[139,536,353,8],[484,536,8,221],[488,547,145,194],
+  [28,569,412,486],[469,900,186,325],[906,323,429,80],[1335,305,173,205],[837,565,476,179],[837,823,278,113],
+  [1182,849,149,78],[1397,691,111,212],[822,936,690,8],[682,100,890,223],[440,900,29,350],[656,1171,915,80],[1571,320,40,900]];
+const B=[20,120,1571,1250], CELL=10, RAD=13;
+
+/* ---------- Tìm đường ---------- */
+const GW=Math.floor((B[2]-B[0])/CELL), GH=Math.floor((B[3]-B[1])/CELL);
+const cx=i=>B[0]+(i%GW+.5)*CELL, cy=i=>B[1]+(Math.floor(i/GW)+.5)*CELL;
+let solids=SOLID;
+const free=(x,y)=>x>B[0]&&y>B[1]&&x<B[2]&&y<B[3]&&!solids.some(([a,b,w,h])=>x>a-RAD&&x<a+w+RAD&&y>b-RAD&&y<b+h+RAD);
+let OK=[];const setGrid=s=>{solids=s;OK=Array.from({length:GW*GH},(_,i)=>free(cx(i),cy(i)))};setGrid(SOLID);
+function near(x,y,ok){let b=-1,d=1e12;for(let i=0;i<OK.length;i++)if(ok(i)){const q=(cx(i)-x)**2+(cy(i)-y)**2;if(q<d){d=q;b=i}}return b}
+function clear(a,b){const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5);for(let k=0;k<=n;k++)if(!free(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n))return false;return true}
+function route(from,to){
+  const s=near(from[0],from[1],i=>OK[i]), prev=new Int32Array(OK.length).fill(-1), q=[s]; prev[s]=s;
+  for(let h=0;h<q.length;h++){const i=q[h],x=i%GW,y=Math.floor(i/GW);
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const X=x+dx,Y=y+dy,j=Y*GW+X; if(X<0||Y<0||X>=GW||Y>=GH||!OK[j]||prev[j]>=0)continue;
+      if(dx&&dy&&!(OK[y*GW+X]&&OK[Y*GW+x]))continue; prev[j]=i;q.push(j)}}
+  let e=near(to[0],to[1],i=>prev[i]>=0); const pts=[];
+  while(e!==s){pts.unshift([cx(e),cy(e)]);e=prev[e]}
+  const out=[]; let a=from; // nắn đường cho thẳng
+  for(let k=0;k<pts.length;){let m=k;for(let n=pts.length-1;n>k;n--)if(clear(a,pts[n])){m=n;break}out.push(pts[m]);a=pts[m];k=m+1}
+  return out;
+}
+
+/* ---------- Vẽ bản đồ ---------- */
+const C={cold:['#e6eefc','#5f86dd','#27489b'],ice:['#dff1f3','#4b9a9f','#1f5a5e'],thaw:['#fcf1d8','#cf9a3b','#5e430d'],
+  cook:['#f6e4d8','#c9785a','#6e3018'],pizza:['#f5dedb','#b9503f','#7c2519'],wash:['#e3efdf','#66a05f','#2b5a2b'],oth:['#ebe6f6','#8a6fc4','#46307f'],box:['#fff','#5f86dd','#27489b'],rbox:['#fff','#b9503f','#9c2d20'],tbox:['#fff','#80581a','#5e430d']};
+const rc=(r,c,a='',rx=9)=>`<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="${rx}" fill="${C[c][0]}" stroke="${C[c][1]}" stroke-width="2.5" ${a}/>`;
+const tx=(x,y,t,s,c='ice')=>`<text x="${x}" y="${y}" font-size="${s}" fill="${C[c][2]}">${t}</text>`;
+const solid=(r,c)=>`<rect x="${r[0]+5}" y="${r[1]+9}" width="${r[2]}" height="${r[3]}" rx="10" fill="#22303a" opacity=".16"/>`+rc(r,c);
+const vert=(x,y,t,s,st,c)=>[...t].map((h,i)=>tx(x,y+i*st,h,s,c)).join('');
+function draw(){
+  let h=`<defs><pattern id="tile" width="56" height="56" patternUnits="userSpaceOnUse"><rect width="56" height="56" fill="#f4f0e6"/><path d="M0 0H56M0 0V56" stroke="#e2dbcb" stroke-width="2"/></pattern></defs>
+  <rect x="-900" y="-900" width="3400" height="3200" fill="#cfc8b8"/>
+  <path d="M20 105H682V323H1571V1171H656V1250H20Z" fill="url(#tile)"/>
+  <path d="M682 170V323H741M827 323H1571V1171H656" fill="none" stroke="#5b5f63" stroke-width="6"/>`;
+  const ln=(d,c,w=2,da='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${da&&'stroke-dasharray="4 4"'}/>`;
+  h+=solid([139,149,375,163],'cold')+ln('M227 149V312M422 230V312','#5f86dd',1.5,1)+ln('M326 149V312M139 230H514','#5f86dd',2.5)
+    +solid([139,365,186,160],'ice')+ln('M226 365V525M139 485H325','#4b9a9f',1.5,1)+ln('M139 445H325','#4b9a9f',3)+tx(275,466,'燉牛肉',20)
+    +tx(162,130,'冷藏',22,'cold')+tx(162,350,'冷凍',20)+tx(562,1238,'退冰',20,'thaw');
+  // tủ lớn: 冷藏 / 還沒退冰 / 冷凍
+  h+=solid([65,569,375,486],'ice')+`<rect x="66" y="570" width="373" height="161" rx="8" fill="${C.cold[0]}"/><rect x="66" y="731" width="373" height="162" fill="${C.thaw[0]}"/>`
+    +ln('M156 569V1055M346 569V1055M65 648H252M65 811H440M65 974H440M204 731V893M116 974V1055','#4b9a9f',1.5,1)+ln('M65 731H440M65 893H440','#2b2b2b',3)+ln('M252 569V1055','#2b2b2b',4);
+  for(const [y,t,c] of [[572,'冷藏','cold'],[734,'還沒退冰','thaw'],[896,'冷凍','ice']])h+=rc([28,y,32,156],c,'',7)+vert(44,y+78-(t.length-1)*12,t,19,24,c);
+  h+=vert(393,636,'雞排',20,26,'cold')+tx(299,771,'厚切',20,'thaw')+`<g data-go="frozen"><rect x="252" y="811" width="94" height="82" fill="transparent"/>${tx(299,852,'牛肚',20,'thaw')}</g>`
+    +tx(110,933,'巴沙魚',20)+tx(204,933,'雞米花',20)+tx(204,1015,'薯條',20)
+    +solid([469,900,186,325],'thaw')+ln('M531 1112V1224M593 1112V1224M469 958H655M469 1013H655M469 1112H655M469 1174H655','#cf9a3b')+ln('M469 1062H655','#80581a',4)+tx(520,1038,'雞隻',20,'thaw')+ln('M666 904V1056M666 1068V1167','#cf9a3b',2.5)
+    +solid([514,170,168,85],'oth')+tx(598,212,'SD 區',25,'oth')
+    +`<path d="M139 540H488V757" fill="none" stroke="#2b2b2b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`
+    +solid([488,547,145,194],'oth')+vert(560,590,'煮大鍋麵',28,36,'oth')
+    +`<rect x="906" y="324" width="429" height="79" fill="#ebe8df" stroke="#aaa598" stroke-width="2" stroke-dasharray="7 5"/><text x="1120" y="364" font-size="19" fill="#5f5b50">櫃台／層架</text>`
+    +solid([1335,305,173,205],'wash')+tx(1421,408,'洗碗',29,'wash')
+    +`<rect x="741" y="293" width="86" height="36" rx="18" fill="#22303a"/><text x="784" y="311" font-size="19" fill="#fff">門口</text>`;
+  h+=`<g>${solid([837,565,476,179],'cook')}<path d="M837 659H1313M1074 659V744" stroke="#c9785a" stroke-width="2.5"/>${tx(1075,612,'菜口',30,'cook')}</g>`
+    +`<g data-go="pasta"><rect x="837" y="659" width="237" height="85" fill="transparent"/>${tx(955,702,'麵區',25,'cook')}</g><g data-go="grill"><rect x="1074" y="659" width="239" height="85" fill="transparent"/>${tx(1193,702,'烤區',25,'cook')}</g>`
+    +`<g data-go="pasta">${solid([837,823,278,113],'cook')}${[924,1029].map(x=>`<circle cx="${x}" cy="879" r="40" fill="none" stroke="#e0b09b" stroke-width="5"/>`).join('')}${tx(976,880,'電磁爐',27,'cook')}</g>`
+    +`<g data-go="pizza">${solid([1182,849,149,78],'cook')}${tx(1257,888,'烤箱',25,'cook')}</g>`
+    +`<g data-go="pizza">${solid([1397,691,111,212],'pizza')}${vert(1452,723,'Pizza區',26,29,'pizza')}</g>`
+    +`<path d="M822 940H1512" stroke="#2b2b2b" stroke-width="8" stroke-linecap="round"/>`;
+  // Nhãn ngăn 上層/下層 theo sơ đồ
+  for(const [x,y,u] of [[100,190,1],[100,271,0],[100,405,0],[100,485,1],[158,1091,1],[346,1091,0],[728,980,0],[728,1118,1]]){const f=u?'#22303a':'#fff';
+    h+=`<rect x="${x-32}" y="${y-27}" width="64" height="54" rx="9" fill="${u?'#fff':'#22303a'}" stroke="#22303a" stroke-width="2.5"/><text x="${x}" y="${y-9}" font-size="20" fill="${f}">${u?'上層':'下層'}</text><text x="${x}" y="${y+12}" font-size="15" fill="${f}">${u?'trên':'dưới'}</text>`}
+  for(const k in ITEMS){const t=ITEMS[k];
+    t.r.forEach((r,i)=>{const X=r[0]+r[2]/2,Y=r[1]+r[3]/2,c=t.box||W[t.w][2],n=t.zh.length;
+      let g=t.box?rc(r,t.box,'',5):`<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="transparent"/>`;
+      if(k==='carbo')g+=tx(X,162,'卡波',18,c)+[0,1,2,3,4,5].map(n=>`<circle cx="${X-14+n%2*28}" cy="${184+(n>>1)*18}" r="7.5" fill="#fff" stroke="#5f86dd" stroke-width="2.5"/>`).join('');
+      else if(k==='foca')g+=tx(X,Y,i+1,20,c);
+      else if(k==='psauce')g+=tx(X,Y-10,'Pizza',16,c)+tx(X,Y+11,'醬',18,c);
+      else if(t.vt)g+=vert(X,Y-(n-1)*(n>3?9:11),t.zh,n>3?17:19,n>3?18:22,c);
+      else g+=tx(X,t.sub?Y-9:Y,t.zh,r[2]<70?18:20,c)+(t.sub?tx(X,Y+16,t.sub,15,c):'');
+      h+=`<g data-go="${k}" data-i="${i}">${g}<rect class="need" data-k="${k}" x="${r[0]+2}" y="${r[1]+2}" width="${r[2]-4}" height="${r[3]-4}" rx="7" fill="none" stroke="#b8412f" stroke-width="6" visibility="hidden" pointer-events="none"/></g>`})}
+  h+=tx(420,242,'佛卡（左邊先拿）',16,'cold');
+  h+=`<g id="b_pasta" transform="translate(955 645)"></g><g id="b_pizza" transform="translate(1452 673)"></g>
+  <circle id="aim" r="13" fill="none" stroke="#b8412f" stroke-width="4" visibility="hidden"/>
+  <g id="ptr" visibility="hidden"><path d="M-20-44H20L0-12Z" fill="#f0b400" stroke="#22303a" stroke-width="3"/></g>
+  <g id="me"><ellipse cy="13" rx="23" ry="10" fill="#22303a" opacity=".25"/><g id="man">
+    <path d="M-10 6V15M10 6V15" stroke="#22303a" stroke-width="9" stroke-linecap="round"/>
+    <path d="M-20 9Q-22-16 0-17Q22-16 20 9Z" fill="#fff" stroke="#22303a" stroke-width="2.5"/>
+    <path d="M7 9V-10L0-15" fill="none" stroke="#c8d2d6" stroke-width="3"/><path d="M-11-14L0-6L11-14Z" fill="#b8412f"/>
+    <circle cy="-27" r="14" fill="#f0c9a5" stroke="#22303a" stroke-width="2.5"/><circle cx="4" cy="-26" r="2" fill="#22303a"/><circle cx="11" cy="-26" r="2" fill="#22303a"/>
+    <path d="M-14-33V-43Q-25-49-17-58Q-10-65-3-60Q5-68 12-59Q23-56 14-43V-33Z" fill="#fff" stroke="#22303a" stroke-width="2.5"/><path d="M-13-37H13" stroke="#c8d2d6" stroke-width="3"/></g>
+    <g id="load"></g></g>`;
+  $('map').innerHTML=h;
+}
+let vb=[0,0,1500,1300];
+function camera(){
+  const w=$('stage').clientWidth,h=$('stage').clientHeight; if(!w||!h)return;
+  const L=16,T=100,R=1590,Bt=1262, s=Math.max(Math.min(w/(R-L),h/(Bt-T)),.72), vw=w/s, vh=h/s;
+  const f=(p,v,a,b)=>v>=b-a?(a+b-v)/2:Math.max(a,Math.min(b-v,p-v/2));
+  vb=[f(me.x,vw,L,R),f(me.y,vh,T,Bt),vw,vh];$('map').setAttribute('viewBox',vb.join(' '));
+}
+
+/* ---------- Trạng thái ---------- */
+let mode='menu',tut=false,tutN=0,tutT='',zone='pasta',easy=true,left=SHIFT,paused=false,ready={},st={},open=null,path=[],aim=null,focaNext=0,toastT,step=0;
+let wk=null; // bài tập đi lấy đồ: {moved, put}
+const WALK={pasta:['cream','msoup','bacon','clam'],pizza:['foca','crust','mozz','saus']}, FLOOR=[730,560];
+const wkNext=()=>WALK[zone].find(k=>!bag.some(b=>b.id===k));
+let me={x:784,y:450,dir:1},bag=[],total=0,out=0;
+let best={};try{best=JSON.parse(localStorage.getItem('sim2dBest1'))||{}}catch(e){}
+let known=true;try{known=Object.keys(localStorage).some(k=>/^(sim2d|kt_|pizzaGame)/.test(k))}catch(e){}
+/* Lưu điểm. GIỮ NGUYÊN các khoá sim2dBest1 / sim2dShift1 / sim2dSeen khi ra bản mới, nếu không người chơi mất điểm */
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}, put=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* Góc nhìn: '2d' = từ trên xuống, '3d' = đi trong bếp (view3d.js, chỉ nạp khi chọn). Kỷ lục 3D lưu riêng, khoá có đuôi -3d */
+let view=get('sim2dView','2d')==='3d'?'3d':'2d',nav=null,loading3=null;
+const is3=()=>view==='3d'&&!!window.View3D?.ready;
+const script=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(Error(src))};document.head.append(e)});
+function load3(){return loading3=loading3||(async()=>{
+  if(!window.THREE)await script('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+  if(!window.View3D)await script('view3d.js');
+  $('v3').hidden=false;
+  try{await View3D.init($('v3'),{items:ITEMS},{live:()=>mode==='shift'&&!paused&&!open&&view==='3d',pick:pick3,far:o=>toast('Lại gần '+o.name+' hơn chút nữa'),
+    verb:o=>o.id==='none'||o.id==='grill'?'':Z[o.id]?(mine(o.id)?'Vào '+Z[o.id]:''):mine(o.id)&&!bag.some(b=>b.id===o.id)?'Lấy '+o.name:'',
+    lost:()=>to2('Phần 3D bị ngắt, đã chuyển về 2D')})}finally{$('v3').hidden=true}
+})().catch(e=>{loading3=null;throw e})}
+function to2(t){view='2d';setGrid(SOLID);toast(t);if(mode==='shift'){const e=near(me.x,me.y,i=>OK[i]);me.x=cx(e);me.y=cy(e);place();camera();frames()}}
+// chạm vào đồ hoặc khu trong bếp 3D
+function pick3(id,i,o){
+  if(mode!=='shift'||paused||open)return;
+  if(id==='none')return toast(o.name+': ca này không dùng');if(id==='grill')return toast('烤區 sẽ cập nhật sau');if(id==='frozen')return toast('牛肚 ở đây chưa rã đông, lấy 牛肚 ở 退冰');
+  if(nav===id)nav=null;aim={id,i};arrive();View3D.refocus();
+}
+let cloud=null;
+const saveBest=()=>{put('sim2dBest1',best);if(cloud)cloud.set({best}).catch(()=>{})};
+// ca đang chơi dở: trang tải lại (bản mới, hết pin…) vẫn chơi tiếp được
+const keep=()=>{if(mode==='shift'&&!tut)put('sim2dShift1',{zone,easy,left,total,out,bag,at:Date.now()})};
+const held=()=>{const s=get('sim2dShift1',null);return s&&Z[s.zone]&&s.left>3&&Date.now()-s.at<864e5?s:null};
+(async()=>{try{ // điểm cao nhất lưu thêm theo tài khoản
+  const c=window.claude;if(!c?.use)return;const [db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
+  const id=await user.id();if(!id)return;const ref=db.doc('data/users/'+id+'/sim2d'),s=await ref.get();
+  if(!s.exists&&s.metadata?.fromCache)return;
+  const old=s.exists&&s.data().best||{};let more=false;
+  for(const k in old)if(Number.isFinite(old[k])&&old[k]>(best[k]||0)){best[k]=old[k];more=true}
+  cloud=ref;put('sim2dBest1',best);if(Object.keys(best).some(k=>best[k]!==old[k]))await ref.set({best});
+  if(more&&mode==='menu'&&!news.open)menu();
+}catch(e){}})();
+/* Có gì mới: thêm bản mới lên ĐẦU danh sách, người chơi cũ sẽ tự thấy thông báo một lần */
+const NEWS=[
+  {v:'2.2',d:'29/12/2026',t:['Pizza區 nấu được khi cầm ngang: đơn và bánh bên trái, lò và nguyên liệu bên phải. Không phải xoay máy nữa.','麵區 cầm ngang cũng rộng chỗ hơn. Thích cầm dọc thì vẫn chơi như cũ.']},
+  {v:'2.1',d:'29/12/2026',t:['Bỏ bước bưng món ra 菜口: nấu xong là có điểm ngay.','Bếp 3D: xếp lại đồ trong 退冰 đúng thứ tự trên sơ đồ, từ trái sang phải.']},
+  {v:'2.0',d:'29/12/2026',t:['Mới, bản thử: đi trong bếp 3D bằng góc nhìn thứ nhất. Chọn "3D trong bếp" ở đầu menu.','Trong 3D, 上層 và 下層 là hai tầng kệ thật, cửa tủ tự mở khi lại gần.','Bản 2D vẫn như cũ. Kỷ lục 3D được tính riêng.']},
+  {v:'1.7',d:'29/12/2026',t:['麵區冰箱: thu nhỏ 4 ô 牛肚, 甘藍, 油菜花, 魩仔魚 để các ô bên cạnh rộng và dễ chạm hơn.']},
+  {v:'1.6',d:'29/12/2026',t:['Bản đồ theo sơ đồ mới: 退冰 có 下層 ở phía trên, 上層 ở phía dưới; 白醬, Pizza醬, 紅醬 trong 冷藏 đổi chỗ.','Mọi tủ đều ghi 上層 (ngăn trên) và 下層 (ngăn dưới), nút "Cần lấy" cũng ghi rõ ngăn.']},
+  {v:'1.5',d:'29/12/2026',t:['Bỏ phần "Luyện nấu, không cần đi lại" cho menu gọn hơn.']},
+  {v:'1.4',d:'29/12/2026',t:['Vẽ lại bản đồ theo sơ đồ bếp mới: tủ lớn chia 冷藏, 還沒退冰, 冷凍.','Thêm nhiều món phải ra tủ lấy: 培根, 青醬, 辣醬, 明太子, 牛肚, 甜蝦, 鮮奶油, các loại 湯…','Sửa lại: Pizza 皮 ở ngăn dưới (下層), 燉牛肉 ở ngăn trên (上層).']},
+  {v:'1.3',d:'29/12/2026',t:['Mới: "Tập đi lấy đồ" cho người mới, chỉ đường tới từng tủ.','Nút "Cần lấy" ghi rõ hàng nằm ở tủ nào.','Đang chơi mà trang tải lại thì vẫn chơi tiếp được ca đó, giữ nguyên điểm.','Kỷ lục được lưu thêm vào tài khoản Claude.']},
+  {v:'1.2',d:'28/12/2026',t:['Hướng dẫn nấu từng bước cho 麵區 và Pizza區.','麵區: 檯面 hết thì bù từ 麵區冰箱, tủ đó hết thì ra ngoài lấy.']}
+];
+function news(all){
+  const seen=get('sim2dSeen',null),i=NEWS.findIndex(n=>n.v===seen),a=all||i<0?NEWS:NEWS.slice(0,i);news.open=true;put('sim2dSeen',NEWS[0].v);
+  panel(el('h1',all?'Có gì mới':'Game vừa cập nhật'),...a.flatMap(n=>[el('h2','Bản '+n.v+' · '+n.d),list(n.t)]),
+    el('p','Điểm và kỷ lục của bạn vẫn được giữ.'),el('button','Đã hiểu','red',()=>{news.open=false;menu()}));
+  $('panel').scrollTop=0;
+}
+const lv=(z=zone)=>z+(easy?'-nhe':'-ban')+(view==='3d'?'-3d':'');
+const mine=id=>id===zone||!!ITEMS[id]?.to[zone];
+const el=(tag,text,cls,fn)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;return e};
+const send=(z,cmd,more)=>$(z).contentWindow.postMessage({cmd,...more},'*');
+function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),2600)}
+function load(){ready={};st={};for(const z in Z)$(z).src=z+'.html'}
+function panel(...n){$('box').replaceChildren(...n);$('panel').hidden=!n.length}
+const list=a=>{const u=el('ul','');a.forEach(t=>u.append(el('li',t)));return u};
+
+function menu(){
+  if(mode==='shift'&&!tut)put('sim2dShift1',null);
+  mode='menu';paused=false;open=null;frames();load();$('bar').hidden=$('dock').hidden=true;
+  panel(el('h1','Bếp mô phỏng 2D'),
+    (()=>{const b=el('div','','two');for(const [k,t] of [['2d','2D từ trên xuống'],['3d','3D trong bếp (thử)']]){const e=el('button',t,view===k?'sel':'',()=>{view=k;put('sim2dView',k);menu()});e.setAttribute('aria-pressed',view===k);b.append(e)}return b})(),
+    ...(s=>s?[(()=>{const a=el('div','','zone');a.append(el('h2','Ca đang dở: '+Z[s.zone]),el('p',s.total+' điểm, còn '+clock(s.left)+'. Khách và đơn sẽ bắt đầu lại.','sm'),el('button','Chơi tiếp','red',()=>{zone=s.zone;easy=s.easy;start(false,{back:s})}));return a})()]:[])(held()),
+    list(['Mỗi ca làm một khu. '+(view==='3d'?'Cần tròn bên trái để đi, vuốt bên phải để nhìn quanh.':'Chạm vào đâu, đầu bếp đi tới đó.'),'Hết nguyên liệu thì ra tủ lấy đồ của khu mình, mang về bù.','Nấu xong món là có điểm ngay.']),
+    ...Object.keys(Z).map(z=>{const a=el('div','','zone'),b=el('div','','two');
+      b.append(el('button','Tập đi lấy đồ','',()=>{zone=z;start(true,{walk:true})}),el('button','Học nấu món','',()=>{zone=z;start(true)}));
+      a.append(el('h2',Z[z]),b,el('button','Vào ca 5 phút','red',()=>{zone=z;start()}),el('p',(z==='pasta'?'檯面 hết thì lấy ở 冰箱 dưới 檯面, tủ đó cũng hết thì ra tủ ngoài lấy.':'Nguyên liệu ở quầy hết thì ra tủ ngoài lấy.'),'sm'),...(best[lv(z)]?[el('p','Kỷ lục: '+best[lv(z)]+' điểm','sm')]:[]));return a}),
+    (()=>{const a=el('div','','zone');a.append(el('h2','烤區'),el('p','Khu này sẽ cập nhật sau.','sm'));return a})(),
+    el('button',easy?'Độ khó: Nhẹ (chạm để đổi)':'Độ khó: Bận rộn (chạm để đổi)','',()=>{easy=!easy;menu()}),
+    el('button','Có gì mới · bản '+NEWS[0].v,'',()=>news(true)));
+  camera();
+}
+let back=null;
+function start(t,o={}){tut=t===true;wk=o.walk?{moved:false}:null;back=o.back||null;mode='wait';nav=null;panel(el('p',view==='3d'&&!is3()?'Đang dựng bếp 3D…':'Đang mở bếp…'));
+  if(view==='3d'&&!is3())load3().catch(()=>{to2('Máy này không mở được 3D, chơi bằng 2D nhé')}).then(go);else go()}
+function go(){
+  if(mode!=='wait'||!ready[zone]||view==='3d'&&!is3())return;
+  setGrid(is3()?View3D.SOLID:SOLID);
+  mode='shift';left=SHIFT;paused=false;open=null;path=[];aim=null;bag=[];total=out=focaNext=0;st={};
+  me={x:784,y:450,dir:1};frames();panel();if(is3()){View3D.reset();goalKey='';View3D.mine(id=>mine(id))}$('bar').hidden=$('dock').hidden=false;
+  document.querySelectorAll('[data-go]').forEach(g=>g.classList.toggle('dim',!mine(g.dataset.go)));
+  document.querySelectorAll('[data-to]').forEach(b=>b.hidden=!mine(b.dataset.to));
+  for(const z in Z)$('b_'+z).innerHTML='';
+  sig='';tutN=0;tutT='';send(zone,'start',{easy,tut,walk:!!wk});
+  if(back){left=back.left;const o=[back.tray,back.pile].filter(Boolean);total=back.total+o.reduce((a,x)=>a+x.p,0);out=back.out+o.reduce((a,x)=>a+x.n,0);bag=back.bag;back=null}
+  keep();ui();camera();
+}
+function frames(){const d3=is3()&&mode!=='menu'&&mode!=='wait';$('v3').hidden=!d3;$('map').style.display=d3?'none':'';if(d3){View3D.size();View3D.stop();View3D.refocus()}
+  for(const z in Z)$(z).className=z===open?'on':'';$('dock').hidden=mode!=='shift'||!!open;coach()}
+const max=()=>easy||wk?4:3;
+
+/* ---------- Đi và làm ---------- */
+function walk(to,act){if(mode!=='shift'||paused||open)return;path=route([me.x,me.y],to);aim=act||null;
+  const e=path.length?path[path.length-1]:[me.x,me.y];$('aim').setAttribute('cx',e[0]);$('aim').setAttribute('cy',e[1]);$('aim').setAttribute('visibility',path.length?'visible':'hidden');
+  if(!path.length)arrive()}
+const place2=t=>W[t.w][1];
+function coach(){
+  const on=tut&&mode==='shift';$('coach').hidden=!on;
+  let t='',go=null,lv=false;
+  if(on&&wk){
+    if(open){t='Đồ đã cất vào '+Z[zone]+'. Bấm ← Rời khu để ra ngoài.';lv=true}
+    else if(!wk.moved){t=is3()?'Kéo cần tròn bên trái để đi tới mũi tên vàng. Vuốt bên phải để quay đầu nhìn quanh.':'Chạm vào nền nhà chỗ mũi tên, đầu bếp sẽ đi tới đó.';go='floor'}
+    else if(wkNext()){const it=ITEMS[go=wkNext()];t='Ra '+place2(it)+', lấy '+it.zh+' ('+it.vi+'). '+(is3()?'Đi theo vạch vàng, tới nơi bấm nút vàng để lấy.':'Đi theo mũi tên.')+(it.ordered?' 佛卡 luôn lấy khay bên trái trước.':'')}
+    else{t='Tay cầm đủ '+bag.length+' thứ. Mang hết về '+Z[zone]+'.';go=zone}
+  }else if(on){const s=st[zone]||{},c=s.coach||{},id=c.need&&Object.keys(ITEMS).find(k=>ITEMS[k].to[zone]===c.need),it=ITEMS[id];
+    if(open){
+      t=out?'Món xong rồi!':c.t||'';lv=!out&&!!c.need;
+    }else if(out)t='Món xong rồi!';
+    else if(bag.length&&(!it||bag.some(b=>b.id===id))){t='Mang '+bag.map(b=>ITEMS[b.id].zh).join('、')+' về '+Z[zone]+'.';go=zone}
+    else if(it){t='Ra '+place2(it)+', lấy '+it.zh+(is3()?': đi theo vạch vàng, tới nơi bấm nút vàng.':': chạm ô có mũi tên, hoặc nút '+it.zh+' ở dưới.');go=id}
+    else{t='Đi tới '+Z[zone]+(is3()?': đi theo vạch vàng, tới nơi bấm nút vàng.':': chạm vào '+Z[zone]+' trên bản đồ hoặc nút ở dưới.');go=zone}
+    }
+  if(on){if(!t)$('coach').textContent=tutT='Chờ một chút…';else if(t!==tutT){tutT=t;$('coach').textContent='Bước '+(++tutN)+': '+t}}
+  if(is3())goal3(go||nav);
+  const p=$('ptr');if(p&&!is3()){p.setAttribute('visibility',go?'visible':'hidden');
+    if(go){const r=ITEMS[go]?.r[ITEMS[go].ordered?focaNext:0],q=r?[r[0]+r[2]/2,r[1]+12]:{pasta:[955,635],pizza:[1452,663],floor:FLOOR}[go];
+      // đích nằm ngoài màn hình thì mũi tên đứng ở mép và chỉ về hướng đó
+      const [x,y,w,h]=vb,X=Math.max(x+50,Math.min(x+w-50,q[0])),Y=Math.max(y+70,Math.min(y+h-50,q[1])),off=X!==q[0]||Y!==q[1];
+      p.setAttribute('transform',`translate(${X} ${Y})`+(off?` rotate(${Math.atan2(q[1]-Y,q[0]-X)*180/Math.PI-90})`:''))}}
+  document.querySelectorAll('[data-to]').forEach(b=>b.classList.toggle('hl',b.dataset.to===go));
+  document.querySelectorAll('#low button').forEach(b=>b.classList.toggle('hl',!!ITEMS[go]));
+  $('bar').firstChild?.classList?.toggle('hl',lv);
+}
+let goalKey='';
+function goal3(id){const k=id&&!open&&mode==='shift'?id+focaNext:'';if(k===goalKey&&k)return;goalKey=k;if(!k)return View3D.goal(null);
+  View3D.goal({pasta:{to:SPOT.pasta,at:[955,100,702]},pizza:{to:[1360,797],at:[1452,100,797]},floor:{to:FLOOR,at:[FLOOR[0],50,FLOOR[1]]}}[id]||View3D.spot(id,ITEMS[id].ordered?focaNext:null))}
+function goTo(id,i){
+  if(is3()){nav=nav===id?null:id;goal3(nav);return toast(nav?'Đi theo vạch vàng tới '+(Z[id]||ITEMS[id].zh):'Đã tắt chỉ đường')}
+  if(id==='grill')return toast('烤區 sẽ cập nhật sau');if(id==='frozen')return toast('牛肚 ở đây chưa rã đông, lấy 牛肚 ở 退冰');if(SPOT[id])walk(SPOT[id],{id});else if(ITEMS[id])walk(ITEMS[id].at,{id,i})}
+function arrive(){
+  $('aim').setAttribute('visibility','hidden');const a=aim;aim=null;if(wk)wk.moved=true;if(!a)return;
+  if(wk){const n=wkNext();if(a.id!==(n||zone))return toast(n?'Bài này lấy '+ITEMS[n].zh+' trước, ở '+place2(ITEMS[n]):'Mang đồ về '+Z[zone]+' trước đã')}
+  if(!mine(a.id))return toast((Z[a.id]||ITEMS[a.id].zh)+' không thuộc '+Z[zone]+', ca này không dùng');
+  if(Z[a.id])enter(a.id);else take(a.id,a.i);
+  ui();
+}
+function take(id,i){
+  const t=ITEMS[id];
+  if(t.ordered&&i!=null&&+i!==focaNext)return toast('佛卡: 左邊先拿! Lấy khay số '+(focaNext+1)+' trước');
+  if(bag.some(b=>b.id===id))return toast('Đang cầm '+t.zh+' rồi');
+  if(bag.length>=max())return toast('Tay đầy rồi, mang về khu đã');
+  bag.push({id,to:[zone]});if(t.ordered)focaNext=(focaNext+1)%3;
+  toast('Đã lấy '+t.zh+' ở '+place2(t));
+}
+function enter(z){
+  const got=[];
+  bag=bag.filter(b=>{if(!b.to.includes(z))return true;const k=ITEMS[b.id].to[z];send(z,'refill',{k});if(st[z]?.stock)st[z].stock[k]=9;got.push(ITEMS[b.id].zh);if(st[z])st[z].coach=null;b.to=b.to.filter(x=>x!==z);return b.to.length>0});
+  if(wk)wk.done=true;open=z;frames();send(z,'look');if(got.length)toast((z==='pasta'?'Đã cất vào khu: ':'Đã bù: ')+got.join('、'));
+}
+function leave(){open=null;frames();ui();camera();if(wk?.done)tutEnd()}
+
+/* ---------- Giao diện ---------- */
+const clock=(s=left)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function bar(){
+  const b=$('bar');
+  if(mode!=='shift')return;
+  coach();
+  const m='shift'+open;
+  if(b.dataset.m!==m){b.dataset.m=m;b.replaceChildren(...(open?[el('button','← Rời khu','red',leave)]:[]),el('b',''),el('b',''),el('span',''),el('span','','sp'),el('button',open?'Dừng':'Tạm dừng','',pause))}
+  const n=b.children,o=open?1:0;
+  n[o].textContent=tut?(open?'':wk?'Tập đi lấy đồ':'Học nấu món'):clock();n[o+1].textContent=tut?'':total+(open?' đ':' điểm');
+  n[o+2].textContent=open?'':(st.pasta?.late?'麵區: khách sắp bỏ đi!':'');
+}
+const lows=()=>wk?(wk.moved&&!open&&wkNext()?[[wkNext(),0]]:[]):Object.keys(ITEMS).map(k=>{const v=Object.entries(ITEMS[k].to).map(([z,i])=>st[z]?.stock?.[i]).filter(x=>x!=null);return[k,v.length?Math.min(...v):9]}).filter(x=>x[1]<=1&&!bag.some(b=>b.id===x[0]));
+let sig='';
+function ui(){
+  bar();if(mode!=='shift')return;
+  const low=lows(),s=JSON.stringify([bag,low,st.pasta?.wait,st.pizza?.wait,st.pizza?.oven,st.pasta?.late]);if(s===sig)return;sig=s;
+  $('hand').replaceChildren(el('span',bag.length?'Đang cầm:':'Tay trống'),
+    ...bag.map(b=>{const e=el('button',ITEMS[b.id].zh+' ✕','',()=>{bag=bag.filter(x=>x!==b);ui()});e.title='Bỏ xuống';e.setAttribute('aria-label','Bỏ '+ITEMS[b.id].zh+' xuống');return e}));
+  $('low').replaceChildren(...(low.length?[el('span','Cần lấy:')]:[]),...low.sort((a,b)=>a[1]-b[1]).slice(0,4).map(([k,n])=>el('button',ITEMS[k].zh+' '+ITEMS[k].vi+(n<=0&&!wk?' (hết)':'')+' · '+W[ITEMS[k].w][0],n<=0?'out':'',()=>goTo(k))),...(low.length>4?[el('span','và '+(low.length-4)+' món nữa')]:[]));
+  document.querySelectorAll('.need').forEach(r=>{const x=low.find(l=>l[0]===r.dataset.k);r.setAttribute('visibility',x?'visible':'hidden');r.classList.toggle('pulse',!!x&&x[1]<=0)});
+  for(const z of [zone]){const a=[(st[z]?.wait||0)+' đơn'];if(st[z]?.oven)a.push('lò '+st[z].oven);
+    const t=a.join(' · '),w=t.length*10+24,dx=z==='pizza'?Math.min(0,54-w/2):0;$('b_'+z).innerHTML=`<rect x="${dx-w/2}" y="-15" width="${w}" height="30" rx="15" fill="${st[z]?.late?'#b8412f':'#22303a'}"/><text x="${dx}" font-size="17" fill="#fff">${t}</text>`;}
+  if(is3()){View3D.needs(new Set(low.map(l=>l[0])));View3D.hold(bag.map(b=>b.id));for(const z of [zone])View3D.badge(z,$('b_'+z).querySelector('text').textContent,st[z]?.late);for(const z in Z)if(z!==zone)View3D.badge(z,'')}
+  $('load').innerHTML=bag.map((b,i)=>`<rect x="${-22+i*12}" y="-7" width="16" height="16" rx="3" fill="${['#cf9a3b','#4b9a9f','#8a6fc4','#66a05f'][i]}" stroke="#22303a" stroke-width="2"/>`).join('');
+}
+function pause(){if(mode!=='shift'||paused)return;paused=true;send(zone,'pause');
+  panel(el('h1','Tạm dừng'),el('button','Chơi tiếp','red',()=>{paused=false;panel();send(zone,'resume')}),el('button','Bỏ ca, về menu','',menu))}
+function tutEnd(){
+  if(wk){mode='end';send(zone,'pause');open=null;frames();$('bar').hidden=true;
+    return panel(el('h1','Biết đường rồi!'),list([...(is3()?['Tủ lớn có 3 phần: 冷凍 bên trái, 還沒退冰 ở giữa, 冷藏 bên phải.','Mỗi tủ có hai tầng: 上層 (ngăn trên) và 下層 (ngăn dưới).']:['Tủ lớn có 3 phần: 冷藏, 還沒退冰, 冷凍. Nửa trái là 上層 (ngăn trên), nửa phải là 下層 (ngăn dưới).','冷凍 nhỏ và 退冰: trên bản đồ, 下層 vẽ ở phía trên. Nhớ nhìn nhãn ngăn.']),'Mỗi chuyến cầm được '+(easy?4:3)+' thứ. Cầm nhầm thì chạm tên món ở dưới để bỏ xuống.','Viền đỏ trên tủ là hàng của khu bạn sắp hết.']),
+      el('button','Học nấu món','red',()=>{load();start(true)}),el('button','Vào ca 5 phút','',()=>{load();start()}),el('button','Về menu','',menu))}
+  mode='end';send(zone,'pause');open=null;frames();$('bar').hidden=true;
+  panel(el('h1','Xong hướng dẫn!'),list(['Vào khu, nấu theo đơn.',...(zone==='pasta'?['檯面 hết: chạm ô đó ở 麵區冰箱 (tủ dưới 檯面).','Tủ dưới cũng hết: rời khu, ra tủ ngoài lấy.']:['Nguyên liệu hết: rời khu, ra tủ ngoài lấy.']),'Nấu xong món là có điểm ngay.']),
+    el('p','Vào ca thật sẽ không có ô sáng. Muốn nhớ công thức, chọn "Học nấu món" ở menu.'),
+    el('button','Vào ca 5 phút','red',()=>{load();start()}),el('button','Học lại','',()=>{load();start(true)}),el('button','Về menu','',menu));
+}
+function finish(){
+  mode='end';put('sim2dShift1',null);send(zone,'pause');
+  const rec=total>(best[lv()]||0);
+  if(rec){best[lv()]=total;saveBest()}
+  open=null;frames();$('bar').hidden=true;
+  panel(el('h1',Z[zone]+' hết ca: '+total+' điểm'),list(['Đã nấu xong: '+out+' món',...(zone==='pasta'?['Khách bỏ đi: '+(st.pasta?.lost||0)]:[])]),
+    ...(rec?[el('p','Kỷ lục mới!')]:[]),el('button','Làm ca nữa','red',()=>{load();start()}),el('button','Về menu','',menu));
+}
+
+/* ---------- Sự kiện ---------- */
+addEventListener('message',e=>{const m=e.data,z=m&&m.z;if(!Z[z]||e.source!==$(z).contentWindow)return;
+  if(m.type==='ready'){ready[z]=true;go()}
+  if(mode!=='shift'||z!==zone)return;
+  if(m.type==='status'){const o=st[z]||{score:0,served:0},ds=m.score-o.score,dn=m.served-o.served;
+    total=Math.max(0,total+ds);if(dn>0){out+=dn;toast('Xong '+dn+' món'+(!tut&&ds>0?': +'+ds+' điểm':''));if(tut&&!wk)setTimeout(()=>{if(mode==='shift'&&tut&&!wk)tutEnd()},1500)}
+    st[z]=m;ui()}
+  if(m.type==='alert'&&z!==open)toast(m.text);
+});
+$('map').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)return goTo(g.dataset.go,g.dataset.i);
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('map').getScreenCTM().inverse());walk([p.x,p.y])});
+document.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>goTo(b.dataset.to));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keep();pause()}});
+addEventListener('pagehide',keep);setInterval(keep,2000);
+const ro=new ResizeObserver(camera);ro.observe($('stage'));
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+let last=performance.now();
+function tick(){
+  const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;
+  if(mode!=='shift'||paused)return;
+  if(!tut)left-=dt;if(left<=0){left=0;return finish()}
+  if(is3()){if(open)return bar();
+    View3D.frame(Math.min(dt,.05),me,free,route,calm.matches);
+    if(wk&&!wk.moved&&Math.hypot(me.x-FLOOR[0],me.y-FLOOR[1])<55){wk.moved=true;ui()}
+    return bar()}
+  let d=SPEED*Math.min(dt,.1);
+  if(path.length){
+    while(d>0&&path.length){const [x,y]=path[0],q=Math.hypot(x-me.x,y-me.y);if(Math.abs(x-me.x)>2)me.dir=x>me.x?1:-1;
+      if(q<=d){me.x=x;me.y=y;d-=q;path.shift()}else{me.x+=(x-me.x)/q*d;me.y+=(y-me.y)/q*d;d=0}}
+    step+=dt*16;place();camera();if(!path.length)arrive();
+  }else place();
+  bar();
+}
+function place(){const bob=path.length&&!calm.matches?Math.abs(Math.sin(step))*-5:0;
+  $('me').setAttribute('transform',`translate(${me.x} ${me.y})`);$('man').setAttribute('transform',`translate(0 ${bob}) scale(${me.dir} 1)`)}
+(function frame(){tick();requestAnimationFrame(frame)})();
+draw();place();menu();
+if(!known)put('sim2dSeen',NEWS[0].v);else if(get('sim2dSeen',null)!==NEWS[0].v)news();
+}
+</script>
+</body></html>
