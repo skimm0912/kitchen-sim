@@ -79,16 +79,19 @@ h1{margin:0;font-size:32px;line-height:1.05;font-weight:800}p,ul{margin:0}.sm{fo
 {
 const $=i=>document.getElementById(i);
 const Z={pasta:'麵區',pizza:'Pizza區'};
+/* Ngôn ngữ: L('tiếng Việt','中文'). Lưu ở khoá sim2dLang; lần đầu theo ngôn ngữ của máy */
+let lang='vi';try{lang=JSON.parse(localStorage.getItem('sim2dLang'))||(/^zh/i.test(navigator.language)?'zh':'vi')}catch(e){}
+const L=(v,z)=>lang==='zh'?z:v;
 const SHIFT=300, SPEED=430;
 
 /* ---------- Sơ đồ bếp: toạ độ = 0.8 x điểm ảnh của 廚房配置圖 (bản 29/12/2026) ---------- */
 // w = ngăn chứa hàng: [tên ngắn, tên đầy đủ, màu]. 上層/下層 đúng như sơ đồ ghi (冷凍 nhỏ và 退冰 vẽ 下層 ở phía trên)
 const UP=', ngăn trên (上層)',DN=', ngăn dưới (下層)';
-const W={
-  Au:['冷藏 上層','冷藏 cạnh SD 區'+UP,'cold'], Ad:['冷藏 下層','冷藏 cạnh SD 區'+DN,'cold'], F:['冷凍 下層','冷凍 nhỏ'+DN,'ice'],
-  L1u:['tủ lớn 冷藏 上層','tủ lớn phần 冷藏'+UP,'cold'], L1d:['tủ lớn 冷藏 下層','tủ lớn phần 冷藏'+DN,'cold'],
-  L2:['tủ lớn 還沒退冰 上層','tủ lớn phần 還沒退冰'+UP,'thaw'], L3:['tủ lớn 冷凍 上層','tủ lớn phần 冷凍'+UP,'ice'],
-  Tu:['退冰 上層','退冰'+UP,'thaw'], Td:['退冰 下層','退冰'+DN,'thaw']};
+const W={ // [tên ngắn, tên đầy đủ, màu, 中文]
+  Au:['冷藏 上層','冷藏 cạnh SD 區'+UP,'cold','SD區旁冷藏 上層'], Ad:['冷藏 下層','冷藏 cạnh SD 區'+DN,'cold','SD區旁冷藏 下層'], F:['冷凍 下層','冷凍 nhỏ'+DN,'ice','小冷凍 下層'],
+  L1u:['tủ lớn 冷藏 上層','tủ lớn phần 冷藏'+UP,'cold','大冰箱冷藏 上層'], L1d:['tủ lớn 冷藏 下層','tủ lớn phần 冷藏'+DN,'cold','大冰箱冷藏 下層'],
+  L2:['tủ lớn 還沒退冰 上層','tủ lớn phần 還沒退冰'+UP,'thaw','大冰箱還沒退冰 上層'], L3:['tủ lớn 冷凍 上層','tủ lớn phần 冷凍'+UP,'ice','大冰箱冷凍 上層'],
+  Tu:['退冰 上層','退冰'+UP,'thaw','退冰 上層'], Td:['退冰 下層','退冰'+DN,'thaw','退冰 下層']};
 // Hàng lấy được. r = [x,y,w,h], at = chỗ đứng, to = {khu: mã nguyên liệu trong game của khu đó}, vt = chữ dọc
 const ITEMS={
   white:  {w:'Au',zh:'白醬',  vi:'sốt trắng',   r:[[229,153,46,74]],at:[252,338],to:{pasta:'milkveg'},box:'box'},
@@ -186,7 +189,7 @@ function draw(){
     +`<path d="M822 940H1512" stroke="#2b2b2b" stroke-width="8" stroke-linecap="round"/>`;
   // Nhãn ngăn 上層/下層 theo sơ đồ
   for(const [x,y,u] of [[100,190,1],[100,271,0],[100,405,0],[100,485,1],[158,1091,1],[346,1091,0],[728,980,0],[728,1118,1]]){const f=u?'#22303a':'#fff';
-    h+=`<rect x="${x-32}" y="${y-27}" width="64" height="54" rx="9" fill="${u?'#fff':'#22303a'}" stroke="#22303a" stroke-width="2.5"/><text x="${x}" y="${y-9}" font-size="20" fill="${f}">${u?'上層':'下層'}</text><text x="${x}" y="${y+12}" font-size="15" fill="${f}">${u?'trên':'dưới'}</text>`}
+    h+=`<rect x="${x-32}" y="${y-27}" width="64" height="54" rx="9" fill="${u?'#fff':'#22303a'}" stroke="#22303a" stroke-width="2.5"/><text x="${x}" y="${L(y-9,y)}" font-size="${L(20,24)}" fill="${f}">${u?'上層':'下層'}</text>`+L(`<text x="${x}" y="${y+12}" font-size="15" fill="${f}">${u?'trên':'dưới'}</text>`,'')}
   for(const k in ITEMS){const t=ITEMS[k];
     t.r.forEach((r,i)=>{const X=r[0]+r[2]/2,Y=r[1]+r[3]/2,c=t.box||W[t.w][2],n=t.zh.length;
       let g=t.box?rc(r,t.box,'',5):`<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="transparent"/>`;
@@ -224,8 +227,7 @@ const WALK={pasta:['cream','msoup','bacon','clam'],pizza:['foca','crust','mozz',
 const wkNext=()=>WALK[zone].find(k=>!bag.some(b=>b.id===k));
 let me={x:784,y:450,dir:1},bag=[],total=0,out=0;
 let best={};try{best=JSON.parse(localStorage.getItem('sim2dBest1'))||{}}catch(e){}
-let known=true;try{known=Object.keys(localStorage).some(k=>/^(sim2d|kt_|pizzaGame)/.test(k))}catch(e){}
-/* Lưu điểm. GIỮ NGUYÊN các khoá sim2dBest1 / sim2dShift1 / sim2dSeen khi ra bản mới, nếu không người chơi mất điểm */
+/* Lưu điểm. GIỮ NGUYÊN các khoá sim2dBest1 / sim2dShift1 khi ra bản mới, nếu không người chơi mất điểm */
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}, put=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* Góc nhìn: '2d' = từ trên xuống, '3d' = đi trong bếp (view3d.js, chỉ nạp khi chọn). Kỷ lục 3D lưu riêng, khoá có đuôi -3d */
 let view=get('sim2dView','2d')==='3d'?'3d':'2d',nav=null,loading3=null;
@@ -235,15 +237,15 @@ function load3(){return loading3=loading3||(async()=>{
   if(!window.THREE)await script('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
   if(!window.View3D)await script('view3d.js');
   $('v3').hidden=false;
-  try{await View3D.init($('v3'),{items:ITEMS},{live:()=>mode==='shift'&&!paused&&!open&&view==='3d',pick:pick3,far:o=>toast('Lại gần '+o.name+' hơn chút nữa'),
-    verb:o=>o.id==='none'||o.id==='grill'?'':Z[o.id]?(mine(o.id)?'Vào '+Z[o.id]:''):mine(o.id)&&!bag.some(b=>b.id===o.id)?'Lấy '+o.name:'',
-    lost:()=>to2('Phần 3D bị ngắt, đã chuyển về 2D')})}finally{$('v3').hidden=true}
+  try{await View3D.init($('v3'),{items:ITEMS,lang},{live:()=>mode==='shift'&&!paused&&!open&&view==='3d',pick:pick3,far:o=>toast(L('Lại gần '+o.name+' hơn chút nữa','再靠近「'+o.name+'」一點')),
+    verb:o=>o.id==='none'||o.id==='grill'?'':Z[o.id]?(mine(o.id)?L('Vào ','進入 ')+Z[o.id]:''):mine(o.id)&&!bag.some(b=>b.id===o.id)?L('Lấy ','拿 ')+o.name:'',
+    lost:()=>to2(L('Phần 3D bị ngắt, đã chuyển về 2D','3D 中斷了，已切回 2D'))})}finally{$('v3').hidden=true}
 })().catch(e=>{loading3=null;throw e})}
 function to2(t){view='2d';setGrid(SOLID);toast(t);if(mode==='shift'){const e=near(me.x,me.y,i=>OK[i]);me.x=cx(e);me.y=cy(e);place();camera();frames()}}
 // chạm vào đồ hoặc khu trong bếp 3D
 function pick3(id,i,o){
   if(mode!=='shift'||paused||open)return;
-  if(id==='none')return toast(o.name+': ca này không dùng');if(id==='grill')return toast('烤區 sẽ cập nhật sau');if(id==='frozen')return toast('牛肚 ở đây chưa rã đông, lấy 牛肚 ở 退冰');
+  if(id==='none')return toast(o.name+L(': ca này không dùng','：這班用不到'));if(id==='grill')return toast(L('烤區 sẽ cập nhật sau','烤區之後更新'));if(id==='frozen')return toast(L('牛肚 ở đây chưa rã đông, lấy 牛肚 ở 退冰','這裡的牛肚還沒退冰，請拿退冰區的牛肚'));
   if(nav===id)nav=null;aim={id,i};arrive();View3D.refocus();
 }
 let cloud=null;
@@ -258,27 +260,25 @@ const held=()=>{const s=get('sim2dShift1',null);return s&&Z[s.zone]&&s.left>3&&D
   const old=s.exists&&s.data().best||{};let more=false;
   for(const k in old)if(Number.isFinite(old[k])&&old[k]>(best[k]||0)){best[k]=old[k];more=true}
   cloud=ref;put('sim2dBest1',best);if(Object.keys(best).some(k=>best[k]!==old[k]))await ref.set({best});
-  if(more&&mode==='menu'&&!news.open)menu();
+  if(more&&mode==='menu'&&!guide.open)menu();
 }catch(e){}})();
-/* Có gì mới: thêm bản mới lên ĐẦU danh sách, người chơi cũ sẽ tự thấy thông báo một lần */
-const NEWS=[
-  {v:'2.3',d:'29/12/2026',t:['M檸檬: lúc 抓麵 không cần thêm 檸檬汁 nữa.']},
-  {v:'2.2',d:'29/12/2026',t:['Pizza區 nấu được khi cầm ngang: đơn và bánh bên trái, lò và nguyên liệu bên phải. Không phải xoay máy nữa.','麵區 cầm ngang cũng rộng chỗ hơn. Thích cầm dọc thì vẫn chơi như cũ.']},
-  {v:'2.1',d:'29/12/2026',t:['Bỏ bước bưng món ra 菜口: nấu xong là có điểm ngay.','Bếp 3D: xếp lại đồ trong 退冰 đúng thứ tự trên sơ đồ, từ trái sang phải.']},
-  {v:'2.0',d:'29/12/2026',t:['Mới, bản thử: đi trong bếp 3D bằng góc nhìn thứ nhất. Chọn "3D trong bếp" ở đầu menu.','Trong 3D, 上層 và 下層 là hai tầng kệ thật, cửa tủ tự mở khi lại gần.','Bản 2D vẫn như cũ. Kỷ lục 3D được tính riêng.']},
-  {v:'1.7',d:'29/12/2026',t:['麵區冰箱: thu nhỏ 4 ô 牛肚, 甘藍, 油菜花, 魩仔魚 để các ô bên cạnh rộng và dễ chạm hơn.']},
-  {v:'1.6',d:'29/12/2026',t:['Bản đồ theo sơ đồ mới: 退冰 có 下層 ở phía trên, 上層 ở phía dưới; 白醬, Pizza醬, 紅醬 trong 冷藏 đổi chỗ.','Mọi tủ đều ghi 上層 (ngăn trên) và 下層 (ngăn dưới), nút "Cần lấy" cũng ghi rõ ngăn.']},
-  {v:'1.5',d:'29/12/2026',t:['Bỏ phần "Luyện nấu, không cần đi lại" cho menu gọn hơn.']},
-  {v:'1.4',d:'29/12/2026',t:['Vẽ lại bản đồ theo sơ đồ bếp mới: tủ lớn chia 冷藏, 還沒退冰, 冷凍.','Thêm nhiều món phải ra tủ lấy: 培根, 青醬, 辣醬, 明太子, 牛肚, 甜蝦, 鮮奶油, các loại 湯…','Sửa lại: Pizza 皮 ở ngăn dưới (下層), 燉牛肉 ở ngăn trên (上層).']},
-  {v:'1.3',d:'29/12/2026',t:['Mới: "Tập đi lấy đồ" cho người mới, chỉ đường tới từng tủ.','Nút "Cần lấy" ghi rõ hàng nằm ở tủ nào.','Đang chơi mà trang tải lại thì vẫn chơi tiếp được ca đó, giữ nguyên điểm.','Kỷ lục được lưu thêm vào tài khoản Claude.']},
-  {v:'1.2',d:'28/12/2026',t:['Hướng dẫn nấu từng bước cho 麵區 và Pizza區.','麵區: 檯面 hết thì bù từ 麵區冰箱, tủ đó hết thì ra ngoài lấy.']}
-];
-function news(all){
-  const seen=get('sim2dSeen',null),i=NEWS.findIndex(n=>n.v===seen),a=all||i<0?NEWS:NEWS.slice(0,i);news.open=true;put('sim2dSeen',NEWS[0].v);
-  panel(el('h1',all?'Có gì mới':'Game vừa cập nhật'),...a.flatMap(n=>[el('h2','Bản '+n.v+' · '+n.d),list(n.t)]),
-    el('p','Điểm và kỷ lục của bạn vẫn được giữ.'),el('button','Đã hiểu','red',()=>{news.open=false;menu()}));
+/* Bảng hướng dẫn: tự hiện một lần cho mỗi người chơi, mở lại bằng nút ở menu */
+function guide(){
+  guide.open=true;put('sim2dGuide',1);const d3=view==='3d';
+  panel(langs(guide),el('h1',L('Hướng dẫn chơi','遊戲說明')),
+    el('h2',L('Người mới bắt đầu','新手先看')),list([L('Bấm "Tập đi lấy đồ", rồi "Học nấu món", sau đó mới "Vào ca 5 phút".','先按「練習拿貨」，再按「學做菜」，最後才「開始 5 分鐘」。')]),
+    el('h2',L('Đi lại','走動')),list(d3?[L('Kéo cần tròn bên trái để đi, vuốt bên phải để nhìn quanh.','左邊圓形搖桿走路，右邊滑動轉頭看。'),L('Lại gần tủ hoặc khu nấu, bấm nút vàng.','靠近冰箱或工作區，按黃色按鈕。')]
+      :[L('Chạm vào đâu, đầu bếp đi tới đó. Chạm vào tủ để lấy đồ, chạm vào khu để vào nấu.','點哪裡，廚師就走到哪裡。點冰箱拿貨，點工作區進去做菜。')]),
+    el('h2',L('Nấu và tính điểm','做菜和分數')),list([L('Mỗi ca 5 phút làm một khu: 麵區 hoặc Pizza區.','每班 5 分鐘，只做一區：麵區或 Pizza區。'),L('Chạm nguyên liệu theo đơn. Xong món là có điểm ngay.','照點單點食材，做完一道馬上加分。'),L('麵區: chạm sai bị trừ 20 điểm.','麵區：拿錯一次扣 20 分。')]),
+    el('h2',L('Khi hết nguyên liệu','食材用完時')),list([L('麵區: 檯面 hết thì bù từ 麵區冰箱 dưới 檯面. Tủ đó cũng hết thì ra tủ ngoài lấy.','麵區：檯面沒了，先從檯面下的麵區冰箱補；那裡也沒了，再去外面冰箱拿。'),L('Pizza區: hết thì ra tủ ngoài lấy.','Pizza區：沒了就去外面冰箱拿。'),
+      L('Bấm "← Rời khu", nhìn nút "Cần lấy" ở dưới: có ghi tủ nào, ngăn nào.','按「← 離開」，看下面的「要拿」：會寫在哪個冰箱、哪一層。'),L('Lấy xong mang về khu, đồ tự được bù.','拿了帶回工作區，會自動補好。')]),
+    el('h2',L('Nên nhớ','小提醒')),list([L('上層 là ngăn trên, 下層 là ngăn dưới.','冰箱都有標上層、下層，看清楚再拿。'),L('Mỗi chuyến cầm được 4 thứ (Bận rộn: 3). Cầm nhầm thì chạm tên món ở dưới để bỏ xuống.','一趟最多拿 4 樣（忙碌：3 樣）。拿錯了，點下面的名稱放下。'),L('佛卡 luôn lấy khay bên trái trước.','佛卡從左邊先拿。')]),
+    el('button',L('Đã hiểu','知道了'),'red',()=>{guide.open=false;menu()}));
   $('panel').scrollTop=0;
 }
+function langs(then){const b=el('div','','two');for(const [k,t] of [['vi','Tiếng Việt'],['zh','中文']]){const e=el('button',t,lang===k?'sel':'',()=>{setLang(k);then()});e.setAttribute('aria-pressed',lang===k);b.append(e)}return b}
+function setLang(k){lang=k;put('sim2dLang',k);sig='';applyLang();draw();place();camera()}
+function applyLang(){document.documentElement.lang=L('vi','zh-Hant');$('map').setAttribute('aria-label',L('Sơ đồ bếp','廚房配置圖'));window.View3D?.lang?.(lang)}
 const lv=(z=zone)=>z+(easy?'-nhe':'-ban')+(view==='3d'?'-3d':'');
 const mine=id=>id===zone||!!ITEMS[id]?.to[zone];
 const el=(tag,text,cls,fn)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;return e};
@@ -291,21 +291,21 @@ const list=a=>{const u=el('ul','');a.forEach(t=>u.append(el('li',t)));return u};
 function menu(){
   if(mode==='shift'&&!tut)put('sim2dShift1',null);
   mode='menu';paused=false;open=null;frames();load();$('bar').hidden=$('dock').hidden=true;
-  panel(el('h1','Bếp mô phỏng 2D'),
-    (()=>{const b=el('div','','two');for(const [k,t] of [['2d','2D từ trên xuống'],['3d','3D trong bếp (thử)']]){const e=el('button',t,view===k?'sel':'',()=>{view=k;put('sim2dView',k);menu()});e.setAttribute('aria-pressed',view===k);b.append(e)}return b})(),
-    ...(s=>s?[(()=>{const a=el('div','','zone');a.append(el('h2','Ca đang dở: '+Z[s.zone]),el('p',s.total+' điểm, còn '+clock(s.left)+'. Khách và đơn sẽ bắt đầu lại.','sm'),el('button','Chơi tiếp','red',()=>{zone=s.zone;easy=s.easy;start(false,{back:s})}));return a})()]:[])(held()),
-    list(['Mỗi ca làm một khu. '+(view==='3d'?'Cần tròn bên trái để đi, vuốt bên phải để nhìn quanh.':'Chạm vào đâu, đầu bếp đi tới đó.'),'Hết nguyên liệu thì ra tủ lấy đồ của khu mình, mang về bù.','Nấu xong món là có điểm ngay.']),
+  panel(langs(menu),el('h1',L('Bếp mô phỏng 2D','廚房模擬 2D')),
+    (()=>{const b=el('div','','two');for(const [k,t] of [['2d',L('2D từ trên xuống','2D 俯視')],['3d',L('3D trong bếp (thử)','3D 走進廚房（試玩）')]]){const e=el('button',t,view===k?'sel':'',()=>{view=k;put('sim2dView',k);menu()});e.setAttribute('aria-pressed',view===k);b.append(e)}return b})(),
+    ...(s=>s?[(()=>{const a=el('div','','zone');a.append(el('h2',L('Ca đang dở: ','還沒結束的班：')+Z[s.zone]),el('p',L(s.total+' điểm, còn '+clock(s.left)+'. Khách và đơn sẽ bắt đầu lại.',s.total+' 分，剩 '+clock(s.left)+'。客人和點單會重新開始。'),'sm'),el('button',L('Chơi tiếp','繼續'),'red',()=>{zone=s.zone;easy=s.easy;start(false,{back:s})}));return a})()]:[])(held()),
+    list([L('Mỗi ca làm một khu. ','每班只做一區。')+(view==='3d'?L('Cần tròn bên trái để đi, vuốt bên phải để nhìn quanh.','左邊搖桿走路，右邊滑動看四周。'):L('Chạm vào đâu, đầu bếp đi tới đó.','點哪裡，廚師就走到哪裡。')),L('Hết nguyên liệu thì ra tủ lấy đồ của khu mình, mang về bù.','食材用完，就去冰箱拿自己這區的貨回來補。'),L('Nấu xong món là có điểm ngay.','做完一道馬上加分。')]),
     ...Object.keys(Z).map(z=>{const a=el('div','','zone'),b=el('div','','two');
-      b.append(el('button','Tập đi lấy đồ','',()=>{zone=z;start(true,{walk:true})}),el('button','Học nấu món','',()=>{zone=z;start(true)}));
-      a.append(el('h2',Z[z]),b,el('button','Vào ca 5 phút','red',()=>{zone=z;start()}),el('p',(z==='pasta'?'檯面 hết thì lấy ở 冰箱 dưới 檯面, tủ đó cũng hết thì ra tủ ngoài lấy.':'Nguyên liệu ở quầy hết thì ra tủ ngoài lấy.'),'sm'),...(best[lv(z)]?[el('p','Kỷ lục: '+best[lv(z)]+' điểm','sm')]:[]));return a}),
-    (()=>{const a=el('div','','zone');a.append(el('h2','烤區'),el('p','Khu này sẽ cập nhật sau.','sm'));return a})(),
-    el('button',easy?'Độ khó: Nhẹ (chạm để đổi)':'Độ khó: Bận rộn (chạm để đổi)','',()=>{easy=!easy;menu()}),
-    el('button','Có gì mới · bản '+NEWS[0].v,'',()=>news(true)));
+      b.append(el('button',L('Tập đi lấy đồ','練習拿貨'),'',()=>{zone=z;start(true,{walk:true})}),el('button',L('Học nấu món','學做菜'),'',()=>{zone=z;start(true)}));
+      a.append(el('h2',Z[z]),b,el('button',L('Vào ca 5 phút','開始 5 分鐘'),'red',()=>{zone=z;start()}),el('p',(z==='pasta'?L('檯面 hết thì lấy ở 冰箱 dưới 檯面, tủ đó cũng hết thì ra tủ ngoài lấy.','檯面沒了，拿檯面下冰箱的；那裡也沒了，去外面冰箱拿。'):L('Nguyên liệu ở quầy hết thì ra tủ ngoài lấy.','工作檯的食材沒了，去外面冰箱拿。')),'sm'),...(best[lv(z)]?[el('p',L('Kỷ lục: '+best[lv(z)]+' điểm','最高分：'+best[lv(z)]),'sm')]:[]));return a}),
+    (()=>{const a=el('div','','zone');a.append(el('h2','烤區'),el('p',L('Khu này sẽ cập nhật sau.','這一區之後更新。'),'sm'));return a})(),
+    el('button',easy?L('Độ khó: Nhẹ (chạm để đổi)','難度：輕鬆（點一下切換）'):L('Độ khó: Bận rộn (chạm để đổi)','難度：忙碌（點一下切換）'),'',()=>{easy=!easy;menu()}),
+    el('button',L('Hướng dẫn chơi','遊戲說明'),'',guide));
   camera();
 }
 let back=null;
-function start(t,o={}){tut=t===true;wk=o.walk?{moved:false}:null;back=o.back||null;mode='wait';nav=null;panel(el('p',view==='3d'&&!is3()?'Đang dựng bếp 3D…':'Đang mở bếp…'));
-  if(view==='3d'&&!is3())load3().catch(()=>{to2('Máy này không mở được 3D, chơi bằng 2D nhé')}).then(go);else go()}
+function start(t,o={}){tut=t===true;wk=o.walk?{moved:false}:null;back=o.back||null;mode='wait';nav=null;panel(el('p',view==='3d'&&!is3()?L('Đang dựng bếp 3D…','3D 廚房準備中…'):L('Đang mở bếp…','廚房準備中…')));
+  if(view==='3d'&&!is3())load3().catch(()=>{to2(L('Máy này không mở được 3D, chơi bằng 2D nhé','這台裝置開不了 3D，改用 2D'))}).then(go);else go()}
 function go(){
   if(mode!=='wait'||!ready[zone]||view==='3d'&&!is3())return;
   setGrid(is3()?View3D.SOLID:SOLID);
@@ -314,7 +314,7 @@ function go(){
   document.querySelectorAll('[data-go]').forEach(g=>g.classList.toggle('dim',!mine(g.dataset.go)));
   document.querySelectorAll('[data-to]').forEach(b=>b.hidden=!mine(b.dataset.to));
   for(const z in Z)$('b_'+z).innerHTML='';
-  sig='';tutN=0;tutT='';send(zone,'start',{easy,tut,walk:!!wk});
+  sig='';tutN=0;tutT='';send(zone,'start',{lang,easy,tut,walk:!!wk});
   if(back){left=back.left;const o=[back.tray,back.pile].filter(Boolean);total=back.total+o.reduce((a,x)=>a+x.p,0);out=back.out+o.reduce((a,x)=>a+x.n,0);bag=back.bag;back=null}
   keep();ui();camera();
 }
@@ -326,24 +326,24 @@ const max=()=>easy||wk?4:3;
 function walk(to,act){if(mode!=='shift'||paused||open)return;path=route([me.x,me.y],to);aim=act||null;
   const e=path.length?path[path.length-1]:[me.x,me.y];$('aim').setAttribute('cx',e[0]);$('aim').setAttribute('cy',e[1]);$('aim').setAttribute('visibility',path.length?'visible':'hidden');
   if(!path.length)arrive()}
-const place2=t=>W[t.w][1];
+const place2=t=>L(W[t.w][1],W[t.w][3]);
 function coach(){
   const on=tut&&mode==='shift';$('coach').hidden=!on;
   let t='',go=null,lv=false;
   if(on&&wk){
-    if(open){t='Đồ đã cất vào '+Z[zone]+'. Bấm ← Rời khu để ra ngoài.';lv=true}
-    else if(!wk.moved){t=is3()?'Kéo cần tròn bên trái để đi tới mũi tên vàng. Vuốt bên phải để quay đầu nhìn quanh.':'Chạm vào nền nhà chỗ mũi tên, đầu bếp sẽ đi tới đó.';go='floor'}
-    else if(wkNext()){const it=ITEMS[go=wkNext()];t='Ra '+place2(it)+', lấy '+it.zh+' ('+it.vi+'). '+(is3()?'Đi theo vạch vàng, tới nơi bấm nút vàng để lấy.':'Đi theo mũi tên.')+(it.ordered?' 佛卡 luôn lấy khay bên trái trước.':'')}
-    else{t='Tay cầm đủ '+bag.length+' thứ. Mang hết về '+Z[zone]+'.';go=zone}
+    if(open){t=L('Đồ đã cất vào '+Z[zone]+'. Bấm ← Rời khu để ra ngoài.','貨已放進'+Z[zone]+'。按「← 離開」出去。');lv=true}
+    else if(!wk.moved){t=is3()?L('Kéo cần tròn bên trái để đi tới mũi tên vàng. Vuốt bên phải để quay đầu nhìn quanh.','用左邊搖桿走到黃色箭頭。右邊滑動可以轉頭看。'):L('Chạm vào nền nhà chỗ mũi tên, đầu bếp sẽ đi tới đó.','點箭頭指的地板，廚師會走過去。');go='floor'}
+    else if(wkNext()){const it=ITEMS[go=wkNext()];t=L('Ra '+place2(it)+', lấy '+it.zh+' ('+it.vi+'). ','去'+place2(it)+'拿「'+it.zh+'」。')+(is3()?L('Đi theo vạch vàng, tới nơi bấm nút vàng để lấy.','跟著黃線走，到了按黃色按鈕。'):L('Đi theo mũi tên.','跟著箭頭走。'))+(it.ordered?L(' 佛卡 luôn lấy khay bên trái trước.','佛卡從左邊先拿。'):'')}
+    else{t=L('Tay cầm đủ '+bag.length+' thứ. Mang hết về '+Z[zone]+'.','拿好 '+bag.length+' 樣了，全部帶回'+Z[zone]+'。');go=zone}
   }else if(on){const s=st[zone]||{},c=s.coach||{},id=c.need&&Object.keys(ITEMS).find(k=>ITEMS[k].to[zone]===c.need),it=ITEMS[id];
     if(open){
-      t=out?'Món xong rồi!':c.t||'';lv=!out&&!!c.need;
-    }else if(out)t='Món xong rồi!';
-    else if(bag.length&&(!it||bag.some(b=>b.id===id))){t='Mang '+bag.map(b=>ITEMS[b.id].zh).join('、')+' về '+Z[zone]+'.';go=zone}
-    else if(it){t='Ra '+place2(it)+', lấy '+it.zh+(is3()?': đi theo vạch vàng, tới nơi bấm nút vàng.':': chạm ô có mũi tên, hoặc nút '+it.zh+' ở dưới.');go=id}
-    else{t='Đi tới '+Z[zone]+(is3()?': đi theo vạch vàng, tới nơi bấm nút vàng.':': chạm vào '+Z[zone]+' trên bản đồ hoặc nút ở dưới.');go=zone}
+      t=out?L('Món xong rồi!','做好了！'):c.t||'';lv=!out&&!!c.need;
+    }else if(out)t=L('Món xong rồi!','做好了！');
+    else if(bag.length&&(!it||bag.some(b=>b.id===id))){t=L('Mang '+bag.map(b=>ITEMS[b.id].zh).join('、')+' về '+Z[zone]+'.','把'+bag.map(b=>ITEMS[b.id].zh).join('、')+'帶回'+Z[zone]+'。');go=zone}
+    else if(it){t=L('Ra '+place2(it)+', lấy '+it.zh,'去'+place2(it)+'拿「'+it.zh+'」')+(is3()?L(': đi theo vạch vàng, tới nơi bấm nút vàng.','：跟著黃線走，到了按黃色按鈕。'):L(': chạm ô có mũi tên, hoặc nút '+it.zh+' ở dưới.','：點箭頭指的格子，或下面的「'+it.zh+'」。'));go=id}
+    else{t=L('Đi tới ','走到')+Z[zone]+(is3()?L(': đi theo vạch vàng, tới nơi bấm nút vàng.','：跟著黃線走，到了按黃色按鈕。'):L(': chạm vào '+Z[zone]+' trên bản đồ hoặc nút ở dưới.','：點地圖上的'+Z[zone]+'，或下面的按鈕。'));go=zone}
     }
-  if(on){if(!t)$('coach').textContent=tutT='Chờ một chút…';else if(t!==tutT){tutT=t;$('coach').textContent='Bước '+(++tutN)+': '+t}}
+  if(on){if(!t)$('coach').textContent=tutT=L('Chờ một chút…','請稍等…');else if(t!==tutT){tutT=t;$('coach').textContent=L('Bước '+(++tutN)+': ','步驟 '+tutN+'：')+t}}
   if(is3())goal3(go||nav);
   const p=$('ptr');if(p&&!is3()){p.setAttribute('visibility',go?'visible':'hidden');
     if(go){const r=ITEMS[go]?.r[ITEMS[go].ordered?focaNext:0],q=r?[r[0]+r[2]/2,r[1]+12]:{pasta:[955,635],pizza:[1452,663],floor:FLOOR}[go];
@@ -358,27 +358,27 @@ let goalKey='';
 function goal3(id){const k=id&&!open&&mode==='shift'?id+focaNext:'';if(k===goalKey&&k)return;goalKey=k;if(!k)return View3D.goal(null);
   View3D.goal({pasta:{to:SPOT.pasta,at:[955,100,702]},pizza:{to:[1360,797],at:[1452,100,797]},floor:{to:FLOOR,at:[FLOOR[0],50,FLOOR[1]]}}[id]||View3D.spot(id,ITEMS[id].ordered?focaNext:null))}
 function goTo(id,i){
-  if(is3()){nav=nav===id?null:id;goal3(nav);return toast(nav?'Đi theo vạch vàng tới '+(Z[id]||ITEMS[id].zh):'Đã tắt chỉ đường')}
-  if(id==='grill')return toast('烤區 sẽ cập nhật sau');if(id==='frozen')return toast('牛肚 ở đây chưa rã đông, lấy 牛肚 ở 退冰');if(SPOT[id])walk(SPOT[id],{id});else if(ITEMS[id])walk(ITEMS[id].at,{id,i})}
+  if(is3()){nav=nav===id?null:id;goal3(nav);return toast(nav?L('Đi theo vạch vàng tới ','跟著黃線走到')+(Z[id]||ITEMS[id].zh):L('Đã tắt chỉ đường','已關閉路線'))}
+  if(id==='grill')return toast(L('烤區 sẽ cập nhật sau','烤區之後更新'));if(id==='frozen')return toast(L('牛肚 ở đây chưa rã đông, lấy 牛肚 ở 退冰','這裡的牛肚還沒退冰，請拿退冰區的牛肚'));if(SPOT[id])walk(SPOT[id],{id});else if(ITEMS[id])walk(ITEMS[id].at,{id,i})}
 function arrive(){
   $('aim').setAttribute('visibility','hidden');const a=aim;aim=null;if(wk)wk.moved=true;if(!a)return;
-  if(wk){const n=wkNext();if(a.id!==(n||zone))return toast(n?'Bài này lấy '+ITEMS[n].zh+' trước, ở '+place2(ITEMS[n]):'Mang đồ về '+Z[zone]+' trước đã')}
-  if(!mine(a.id))return toast((Z[a.id]||ITEMS[a.id].zh)+' không thuộc '+Z[zone]+', ca này không dùng');
+  if(wk){const n=wkNext();if(a.id!==(n||zone))return toast(n?L('Bài này lấy '+ITEMS[n].zh+' trước, ở '+place2(ITEMS[n]),'先去'+place2(ITEMS[n])+'拿「'+ITEMS[n].zh+'」'):L('Mang đồ về '+Z[zone]+' trước đã','先把貨帶回'+Z[zone]))}
+  if(!mine(a.id))return toast((Z[a.id]||ITEMS[a.id].zh)+L(' không thuộc '+Z[zone]+', ca này không dùng',' 不是'+Z[zone]+'的，這班用不到'));
   if(Z[a.id])enter(a.id);else take(a.id,a.i);
   ui();
 }
 function take(id,i){
   const t=ITEMS[id];
-  if(t.ordered&&i!=null&&+i!==focaNext)return toast('佛卡: 左邊先拿! Lấy khay số '+(focaNext+1)+' trước');
-  if(bag.some(b=>b.id===id))return toast('Đang cầm '+t.zh+' rồi');
-  if(bag.length>=max())return toast('Tay đầy rồi, mang về khu đã');
+  if(t.ordered&&i!=null&&+i!==focaNext)return toast(L('佛卡: 左邊先拿! Lấy khay số '+(focaNext+1)+' trước','佛卡左邊先拿！先拿第 '+(focaNext+1)+' 盤'));
+  if(bag.some(b=>b.id===id))return toast(L('Đang cầm '+t.zh+' rồi','已經拿著'+t.zh+'了'));
+  if(bag.length>=max())return toast(L('Tay đầy rồi, mang về khu đã','手滿了，先帶回去'));
   bag.push({id,to:[zone]});if(t.ordered)focaNext=(focaNext+1)%3;
-  toast('Đã lấy '+t.zh+' ở '+place2(t));
+  toast(L('Đã lấy '+t.zh+' ở '+place2(t),'拿到'+t.zh+'（'+place2(t)+'）'));
 }
 function enter(z){
   const got=[];
   bag=bag.filter(b=>{if(!b.to.includes(z))return true;const k=ITEMS[b.id].to[z];send(z,'refill',{k});if(st[z]?.stock)st[z].stock[k]=9;got.push(ITEMS[b.id].zh);if(st[z])st[z].coach=null;b.to=b.to.filter(x=>x!==z);return b.to.length>0});
-  if(wk)wk.done=true;open=z;frames();send(z,'look');if(got.length)toast((z==='pasta'?'Đã cất vào khu: ':'Đã bù: ')+got.join('、'));
+  if(wk)wk.done=true;open=z;frames();send(z,'look');if(got.length)toast((z==='pasta'?L('Đã cất vào khu: ','已放進冰箱：'):L('Đã bù: ','已補貨：'))+got.join('、'));
 }
 function leave(){open=null;frames();ui();camera();if(wk?.done)tutEnd()}
 
@@ -388,44 +388,44 @@ function bar(){
   const b=$('bar');
   if(mode!=='shift')return;
   coach();
-  const m='shift'+open;
-  if(b.dataset.m!==m){b.dataset.m=m;b.replaceChildren(...(open?[el('button','← Rời khu','red',leave)]:[]),el('b',''),el('b',''),el('span',''),el('span','','sp'),el('button',open?'Dừng':'Tạm dừng','',pause))}
+  const m='shift'+open+lang;
+  if(b.dataset.m!==m){b.dataset.m=m;b.replaceChildren(...(open?[el('button',L('← Rời khu','← 離開'),'red',leave)]:[]),el('b',''),el('b',''),el('span',''),el('span','','sp'),el('button',open?L('Dừng','暫停'):L('Tạm dừng','暫停'),'',pause))}
   const n=b.children,o=open?1:0;
-  n[o].textContent=tut?(open?'':wk?'Tập đi lấy đồ':'Học nấu món'):clock();n[o+1].textContent=tut?'':total+(open?' đ':' điểm');
-  n[o+2].textContent=open?'':(st.pasta?.late?'麵區: khách sắp bỏ đi!':'');
+  n[o].textContent=tut?(open?'':wk?L('Tập đi lấy đồ','練習拿貨'):L('Học nấu món','學做菜')):clock();n[o+1].textContent=tut?'':total+(L(open?' đ':' điểm',' 分'));
+  n[o+2].textContent=open?'':(st.pasta?.late?L('麵區: khách sắp bỏ đi!','麵區：客人快走了！'):'');
 }
 const lows=()=>wk?(wk.moved&&!open&&wkNext()?[[wkNext(),0]]:[]):Object.keys(ITEMS).map(k=>{const v=Object.entries(ITEMS[k].to).map(([z,i])=>st[z]?.stock?.[i]).filter(x=>x!=null);return[k,v.length?Math.min(...v):9]}).filter(x=>x[1]<=1&&!bag.some(b=>b.id===x[0]));
 let sig='';
 function ui(){
   bar();if(mode!=='shift')return;
   const low=lows(),s=JSON.stringify([bag,low,st.pasta?.wait,st.pizza?.wait,st.pizza?.oven,st.pasta?.late]);if(s===sig)return;sig=s;
-  $('hand').replaceChildren(el('span',bag.length?'Đang cầm:':'Tay trống'),
-    ...bag.map(b=>{const e=el('button',ITEMS[b.id].zh+' ✕','',()=>{bag=bag.filter(x=>x!==b);ui()});e.title='Bỏ xuống';e.setAttribute('aria-label','Bỏ '+ITEMS[b.id].zh+' xuống');return e}));
-  $('low').replaceChildren(...(low.length?[el('span','Cần lấy:')]:[]),...low.sort((a,b)=>a[1]-b[1]).slice(0,4).map(([k,n])=>el('button',ITEMS[k].zh+' '+ITEMS[k].vi+(n<=0&&!wk?' (hết)':'')+' · '+W[ITEMS[k].w][0],n<=0?'out':'',()=>goTo(k))),...(low.length>4?[el('span','và '+(low.length-4)+' món nữa')]:[]));
+  $('hand').replaceChildren(el('span',bag.length?L('Đang cầm:','手上：'):L('Tay trống','手上沒東西')),
+    ...bag.map(b=>{const e=el('button',ITEMS[b.id].zh+' ✕','',()=>{bag=bag.filter(x=>x!==b);ui()});e.title=L('Bỏ xuống','放下');e.setAttribute('aria-label',L('Bỏ '+ITEMS[b.id].zh+' xuống','放下'+ITEMS[b.id].zh));return e}));
+  $('low').replaceChildren(...(low.length?[el('span',L('Cần lấy:','要拿：'))]:[]),...low.sort((a,b)=>a[1]-b[1]).slice(0,4).map(([k,n])=>el('button',ITEMS[k].zh+L(' '+ITEMS[k].vi,'')+(n<=0&&!wk?L(' (hết)','（沒了）'):'')+' · '+L(W[ITEMS[k].w][0],W[ITEMS[k].w][3]),n<=0?'out':'',()=>goTo(k))),...(low.length>4?[el('span',L('và '+(low.length-4)+' món nữa','還有 '+(low.length-4)+' 樣'))]:[]));
   document.querySelectorAll('.need').forEach(r=>{const x=low.find(l=>l[0]===r.dataset.k);r.setAttribute('visibility',x?'visible':'hidden');r.classList.toggle('pulse',!!x&&x[1]<=0)});
-  for(const z of [zone]){const a=[(st[z]?.wait||0)+' đơn'];if(st[z]?.oven)a.push('lò '+st[z].oven);
-    const t=a.join(' · '),w=t.length*10+24,dx=z==='pizza'?Math.min(0,54-w/2):0;$('b_'+z).innerHTML=`<rect x="${dx-w/2}" y="-15" width="${w}" height="30" rx="15" fill="${st[z]?.late?'#b8412f':'#22303a'}"/><text x="${dx}" font-size="17" fill="#fff">${t}</text>`;}
+  for(const z of [zone]){const a=[(st[z]?.wait||0)+L(' đơn',' 單')];if(st[z]?.oven)a.push(L('lò ','烤箱 ')+st[z].oven);
+    const t=a.join(' · '),w=t.length*L(10,13)+24,dx=z==='pizza'?Math.min(0,54-w/2):0;$('b_'+z).innerHTML=`<rect x="${dx-w/2}" y="-15" width="${w}" height="30" rx="15" fill="${st[z]?.late?'#b8412f':'#22303a'}"/><text x="${dx}" font-size="17" fill="#fff">${t}</text>`;}
   if(is3()){View3D.needs(new Set(low.map(l=>l[0])));View3D.hold(bag.map(b=>b.id));for(const z of [zone])View3D.badge(z,$('b_'+z).querySelector('text').textContent,st[z]?.late);for(const z in Z)if(z!==zone)View3D.badge(z,'')}
   $('load').innerHTML=bag.map((b,i)=>`<rect x="${-22+i*12}" y="-7" width="16" height="16" rx="3" fill="${['#cf9a3b','#4b9a9f','#8a6fc4','#66a05f'][i]}" stroke="#22303a" stroke-width="2"/>`).join('');
 }
 function pause(){if(mode!=='shift'||paused)return;paused=true;send(zone,'pause');
-  panel(el('h1','Tạm dừng'),el('button','Chơi tiếp','red',()=>{paused=false;panel();send(zone,'resume')}),el('button','Bỏ ca, về menu','',menu))}
+  panel(el('h1',L('Tạm dừng','暫停')),el('button',L('Chơi tiếp','繼續'),'red',()=>{paused=false;panel();send(zone,'resume')}),el('button',L('Bỏ ca, về menu','放棄這班，回主選單'),'',menu))}
 function tutEnd(){
   if(wk){mode='end';send(zone,'pause');open=null;frames();$('bar').hidden=true;
-    return panel(el('h1','Biết đường rồi!'),list([...(is3()?['Tủ lớn có 3 phần: 冷凍 bên trái, 還沒退冰 ở giữa, 冷藏 bên phải.','Mỗi tủ có hai tầng: 上層 (ngăn trên) và 下層 (ngăn dưới).']:['Tủ lớn có 3 phần: 冷藏, 還沒退冰, 冷凍. Nửa trái là 上層 (ngăn trên), nửa phải là 下層 (ngăn dưới).','冷凍 nhỏ và 退冰: trên bản đồ, 下層 vẽ ở phía trên. Nhớ nhìn nhãn ngăn.']),'Mỗi chuyến cầm được '+(easy?4:3)+' thứ. Cầm nhầm thì chạm tên món ở dưới để bỏ xuống.','Viền đỏ trên tủ là hàng của khu bạn sắp hết.']),
-      el('button','Học nấu món','red',()=>{load();start(true)}),el('button','Vào ca 5 phút','',()=>{load();start()}),el('button','Về menu','',menu))}
+    return panel(el('h1',L('Biết đường rồi!','認得路了！')),list([...(is3()?[L('Tủ lớn có 3 phần: 冷凍 bên trái, 還沒退冰 ở giữa, 冷藏 bên phải.','大冰箱分 3 區：左邊冷凍、中間還沒退冰、右邊冷藏。'),L('Mỗi tủ có hai tầng: 上層 (ngăn trên) và 下層 (ngăn dưới).','每個冰箱都有上層和下層。')]:[L('Tủ lớn có 3 phần: 冷藏, 還沒退冰, 冷凍. Nửa trái là 上層 (ngăn trên), nửa phải là 下層 (ngăn dưới).','大冰箱分 3 區：冷藏、還沒退冰、冷凍。左半是上層，右半是下層。'),L('冷凍 nhỏ và 退冰: trên bản đồ, 下層 vẽ ở phía trên. Nhớ nhìn nhãn ngăn.','小冷凍和退冰：地圖上下層畫在上面，記得看標籤。')]),L('Mỗi chuyến cầm được '+(easy?4:3)+' thứ. Cầm nhầm thì chạm tên món ở dưới để bỏ xuống.','一趟最多拿 '+(easy?4:3)+' 樣。拿錯了，點下面的名稱放下。'),L('Viền đỏ trên tủ là hàng của khu bạn sắp hết.','冰箱上的紅框，是你這區快用完的貨。')]),
+      el('button',L('Học nấu món','學做菜'),'red',()=>{load();start(true)}),el('button',L('Vào ca 5 phút','開始 5 分鐘'),'',()=>{load();start()}),el('button',L('Về menu','回主選單'),'',menu))}
   mode='end';send(zone,'pause');open=null;frames();$('bar').hidden=true;
-  panel(el('h1','Xong hướng dẫn!'),list(['Vào khu, nấu theo đơn.',...(zone==='pasta'?['檯面 hết: chạm ô đó ở 麵區冰箱 (tủ dưới 檯面).','Tủ dưới cũng hết: rời khu, ra tủ ngoài lấy.']:['Nguyên liệu hết: rời khu, ra tủ ngoài lấy.']),'Nấu xong món là có điểm ngay.']),
-    el('p','Vào ca thật sẽ không có ô sáng. Muốn nhớ công thức, chọn "Học nấu món" ở menu.'),
-    el('button','Vào ca 5 phút','red',()=>{load();start()}),el('button','Học lại','',()=>{load();start(true)}),el('button','Về menu','',menu));
+  panel(el('h1',L('Xong hướng dẫn!','教學完成！')),list([L('Vào khu, nấu theo đơn.','進工作區，照點單做菜。'),...(zone==='pasta'?[L('檯面 hết: chạm ô đó ở 麵區冰箱 (tủ dưới 檯面).','檯面沒了：點麵區冰箱（檯面下）的那一格。'),L('Tủ dưới cũng hết: rời khu, ra tủ ngoài lấy.','下面冰箱也沒了：離開工作區，去外面冰箱拿。')]:[L('Nguyên liệu hết: rời khu, ra tủ ngoài lấy.','食材沒了：離開工作區，去外面冰箱拿。')]),L('Nấu xong món là có điểm ngay.','做完一道馬上加分。')]),
+    el('p',L('Vào ca thật sẽ không có ô sáng. Muốn nhớ công thức, chọn "Học nấu món" ở menu.','正式上班不會亮燈提示。想記食譜，就選主選單的「學做菜」。')),
+    el('button',L('Vào ca 5 phút','開始 5 分鐘'),'red',()=>{load();start()}),el('button',L('Học lại','再學一次'),'',()=>{load();start(true)}),el('button',L('Về menu','回主選單'),'',menu));
 }
 function finish(){
   mode='end';put('sim2dShift1',null);send(zone,'pause');
   const rec=total>(best[lv()]||0);
   if(rec){best[lv()]=total;saveBest()}
   open=null;frames();$('bar').hidden=true;
-  panel(el('h1',Z[zone]+' hết ca: '+total+' điểm'),list(['Đã nấu xong: '+out+' món',...(zone==='pasta'?['Khách bỏ đi: '+(st.pasta?.lost||0)]:[])]),
-    ...(rec?[el('p','Kỷ lục mới!')]:[]),el('button','Làm ca nữa','red',()=>{load();start()}),el('button','Về menu','',menu));
+  panel(el('h1',L(Z[zone]+' hết ca: '+total+' điểm',Z[zone]+'下班：'+total+' 分')),list([L('Đã nấu xong: '+out+' món','做好：'+out+' 道'),...(zone==='pasta'?[L('Khách bỏ đi: ','走掉的客人：')+(st.pasta?.lost||0)]:[])]),
+    ...(rec?[el('p',L('Kỷ lục mới!','新紀錄！'))]:[]),el('button',L('Làm ca nữa','再來一班'),'red',()=>{load();start()}),el('button',L('Về menu','回主選單'),'',menu));
 }
 
 /* ---------- Sự kiện ---------- */
@@ -433,7 +433,7 @@ addEventListener('message',e=>{const m=e.data,z=m&&m.z;if(!Z[z]||e.source!==$(z)
   if(m.type==='ready'){ready[z]=true;go()}
   if(mode!=='shift'||z!==zone)return;
   if(m.type==='status'){const o=st[z]||{score:0,served:0},ds=m.score-o.score,dn=m.served-o.served;
-    total=Math.max(0,total+ds);if(dn>0){out+=dn;toast('Xong '+dn+' món'+(!tut&&ds>0?': +'+ds+' điểm':''));if(tut&&!wk)setTimeout(()=>{if(mode==='shift'&&tut&&!wk)tutEnd()},1500)}
+    total=Math.max(0,total+ds);if(dn>0){out+=dn;toast(L('Xong '+dn+' món','完成 '+dn+' 道')+(!tut&&ds>0?L(': +'+ds+' điểm','：+'+ds+' 分'):''));if(tut&&!wk)setTimeout(()=>{if(mode==='shift'&&tut&&!wk)tutEnd()},1500)}
     st[z]=m;ui()}
   if(m.type==='alert'&&z!==open)toast(m.text);
 });
@@ -464,8 +464,8 @@ function tick(){
 function place(){const bob=path.length&&!calm.matches?Math.abs(Math.sin(step))*-5:0;
   $('me').setAttribute('transform',`translate(${me.x} ${me.y})`);$('man').setAttribute('transform',`translate(0 ${bob}) scale(${me.dir} 1)`)}
 (function frame(){tick();requestAnimationFrame(frame)})();
-draw();place();menu();
-if(!known)put('sim2dSeen',NEWS[0].v);else if(get('sim2dSeen',null)!==NEWS[0].v)news();
+applyLang();draw();place();menu();
+if(!get('sim2dGuide',0))guide();
 }
 </script>
 </body></html>

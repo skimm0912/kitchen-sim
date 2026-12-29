@@ -1209,12 +1209,12 @@ let combo=false,tut=false,walk=false;
 
 const gap=gapAt, end=endRush; let done=false;
 // Kho hai tầng: 檯面 (stock) ← 麵區冰箱 dưới 檯面 (fr, tính theo số lần bù) ← tủ ngoài trên bản đồ
-const fr={}, FR=3;
+const fr={}, FR=3; let lang='vi'; const L=(v,z)=>lang==='zh'?z:v;
 // Bản đồ chỉ báo khi 冰箱 dưới 檯面 đã hết; 檯面 cũng hết thì báo 0
 const far=()=>{const o={};for(const k in FAR)if(stock)o[k]=k in fr?(fr[k]>0?9:stock[k]>0?1:0):stock[k];return o;};
 const status=()=>{if(!rush)return; send({type:'status',stock:far(),coach:tut&&!walk?coach():null,score:rush.score,served:rush.served,lost:rush.lost,
   wait:rush.wait.length+(order?1:0),late:rush.wait.some(x=>nowT()-x.at>patT()*0.6)});};
-endRush=()=>{if(!combo)return end(); status(); end(); closeModal(); done=true; toast('Khu mì đã đóng đơn','info');};
+endRush=()=>{if(!combo)return end(); status(); end(); closeModal(); done=true; toast(L('Khu mì đã đóng đơn','麵區已停止接單'),'info');};
 let waiting=0;
 // Món có trên 廚房配置圖 (bản 29/12/2026). Món không có trên sơ đồ (鮪魚, 扇貝, 中卷, 肉醬, 墨魚醬…) coi như không hết
 const FAR={milkveg:'冷藏上層',eggcream:'冷藏上層',cream:'冷藏上層',
@@ -1224,24 +1224,24 @@ const FAR={milkveg:'冷藏上層',eggcream:'冷藏上層',cream:'冷藏上層',
   cheese:'大冰箱冷凍上層',
   rapeseed:'退冰上層',pesto:'退冰上層',spicy:'退冰上層',mushroom:'退冰上層',bacon:'退冰上層',chicken:'退冰上層',
   mentaiko:'退冰下層',tripe:'退冰下層',shrimp:'退冰下層',broccoli:'退冰下層',clams:'退冰下層'}, old={};
-const vn=k=>FAR[k].replace('大冰箱','tủ lớn phần ').replace('上層',' ngăn trên (上層)').replace('下層',' ngăn dưới (下層)');
+const vn=k=>lang==='zh'?FAR[k]:FAR[k].replace('大冰箱','tủ lớn phần ').replace('上層',' ngăn trên (上層)').replace('下層',' ngăn dưới (下層)');
 function farStock(){for(const k in FAR){const u=ING[k].restock; if(u){u.forEach(id=>old[id]=k); fr[k]=0; continue;} ING[k].restock=['map_'+k]; SLOT_AREA['map_'+k]=SLOT_LABEL['map_'+k]=FAR[k]; if(!STOCKED.includes(k))STOCKED.push(k);}}
 const each=(id,f)=>document.querySelectorAll(`[data-slot="${id}"]`).forEach(f);
 const stock0=renderStock; renderStock=()=>{stock0(); if(!combo||!stock)return;
   for(const id in old){const n=fr[old[id]]; each(id,b=>{b.classList.toggle('out',n<=0); b.appendChild(el('span',{class:n>0?'stk n':'stk'},n>0?'×'+n:'缺貨'));});}};
 const slot0=onSlot; onSlot=(id,b)=>{const k=combo&&old[id]; if(!k||!stock)return slot0(id,b);
-  if(stock[k]<=1&&fr[k]<=0){flash([id],'flash-bad'); return toast('「'+ING[k].n+'」冰箱也空了！去'+FAR[k]+'拿 · Tủ dưới 檯面 cũng hết, ra '+vn(k)+' lấy','bad');}
+  if(stock[k]<=1&&fr[k]<=0){flash([id],'flash-bad'); return toast('「'+ING[k].n+'」冰箱也空了！去'+FAR[k]+'拿'+L(' · Tủ dưới 檯面 cũng hết, ra '+vn(k)+' lấy',''),'bad');}
   const n=stock[k]; slot0(id,b); if(stock[k]>n){fr[k]--; renderStock();}};
 // Hướng dẫn từng bước: tô sáng ô cần chạm và gửi câu chỉ dẫn ra ngoài
 let lit='';
 function coach(){
   const it=nextItem(); let ids=[],t='',need=null,ok=false;
   if(it){const k=it.key,n=SLOT_LABEL[ING[k].s[0]],c=countOf(it.qty);
-    if(pend){ok=pend.n>=c; if(!ok)ids=ING[k].s; t=ok?'Đủ rồi, bấm nút ✓ 放好了.':'Chạm '+n+' cho đủ '+c+' lần ('+pend.n+'/'+c+').';}
+    if(pend){ok=pend.n>=c; if(!ok)ids=ING[k].s; t=ok?L('Đủ rồi, bấm nút ✓ 放好了.','夠了，按「✓ 放好了」。'):L('Chạm '+n+' cho đủ '+c+' lần ('+pend.n+'/'+c+').','「'+n+'」要點 '+c+' 下（'+pend.n+'/'+c+'）。');}
     else if(stock&&k in stock&&stock[k]<=0){
-      if(k in FAR&&!(fr[k]>0)){need=k; t=n+' hết cả ở 檯面 lẫn 冰箱 dưới 檯面. Phải ra '+vn(k)+' lấy: bấm ← Rời khu.';}
-      else{ids=ING[k].restock; t=n+' trên 檯面 hết rồi. Kéo xuống 麵區冰箱 (tủ dưới 檯面), chạm ô '+SLOT_LABEL[ids[0]]+' đang sáng để bù.';}}
-    else{ids=ING[k].s; t='Chạm ô '+SLOT_LABEL[ids[0]]+' đang sáng ('+it.qty+').'+(COUNT.has(k)?' Món này đếm theo số lần chạm.':'');}}
+      if(k in FAR&&!(fr[k]>0)){need=k; t=L(n+' hết cả ở 檯面 lẫn 冰箱 dưới 檯面. Phải ra '+vn(k)+' lấy: bấm ← Rời khu.','「'+n+'」檯面和檯面下冰箱都沒了，要去'+vn(k)+'拿：按「← 離開」。');}
+      else{ids=ING[k].restock; t=L(n+' trên 檯面 hết rồi. Kéo xuống 麵區冰箱 (tủ dưới 檯面), chạm ô '+SLOT_LABEL[ids[0]]+' đang sáng để bù.','檯面的「'+n+'」沒了。往下滑到麵區冰箱（檯面下），點亮著的「'+SLOT_LABEL[ids[0]]+'」補貨。');}}
+    else{ids=ING[k].s; t=L('Chạm ô '+SLOT_LABEL[ids[0]]+' đang sáng ('+it.qty+').','點亮著的「'+SLOT_LABEL[ids[0]]+'」（'+it.qty+'）。')+(COUNT.has(k)?L(' Món này đếm theo số lần chạm.','要幾個就點幾下。'):'');}}
   document.querySelectorAll('.slot').forEach(b=>b.classList.toggle('guide',ids.includes(b.dataset.slot)));
   $('#cnt-ok')?.classList.toggle('guide',ok);
   const s=ids.join(); if(s!==lit){lit=s; const b=ids[0]&&document.querySelector(`[data-slot="${ids[0]}"]`),h=$('.hud-main'); // không để bảng trên cùng che ô
@@ -1256,18 +1256,18 @@ const miss0=mistake; mistake=t=>{const l=rush&&rush.left; miss0(t); if(combo&&ru
 addEventListener('message',e=>{if(e.source!==parent)return; const c=e.data.cmd;
   if(c==='look')lit='';
   if(c==='refill'&&stock&&e.data.k in stock){if(e.data.k in fr)fr[e.data.k]=FR; else stock[e.data.k]=FULL; renderStock();}
-  if(c==='start'){combo=true; tut=!!e.data.tut; walk=!!e.data.walk;
+  if(c==='start'){lang=e.data.lang; combo=true; tut=!!e.data.tut; walk=!!e.data.walk;
     const get0=store.get; store.get=(k,d)=>k==='daySave'?null:get0(k,d); store.set=()=>{}; // ca chung không đụng vào điểm lưu của 廚房出餐練習
     farStock(); document.body.classList.add('combo');
     const slow=e.data.easy?2.2:1.3; gapAt=m=>gap(m)*slow; PATIENCE=e.data.easy?300:200;
-    go('rush'); for(const k in FAR)stock[k]=(e.data.easy?3:2)+Math.floor(Math.random()*3);
+    go('rush'); if(lang==='zh')document.querySelectorAll('.lvl').forEach(x=>x.textContent=x.textContent.split(' · ')[0]); for(const k in FAR)stock[k]=(e.data.easy?3:2)+Math.floor(Math.random()*3);
     // đầu ca chỉ vài món trống sẵn trong 麵區冰箱, để không phải chạy lấy hết một lượt
     const ks=shuffle(Object.keys(fr)); ks.forEach((k,i)=>fr[k]=i<(e.data.easy?3:5)?0:1+Math.floor(Math.random()*2)); renderStock(); if(tut)startTut();}
   if(c==='pause'){clearInterval(timerId);}
   if(c==='resume'&&!done&&!tut&&rush){runTimer();}
 });
 setInterval(()=>{if(!combo||done||!rush)return; status();
-  const n=rush.wait.length+(order?1:0); if(n>waiting&&!tut) send({type:'alert',text:'Khu mì có đơn mới'}); waiting=n;},400);
+  const n=rush.wait.length+(order?1:0); if(n>waiting&&!tut) send({type:'alert',text:L('Khu mì có đơn mới','麵區有新點單')}); waiting=n;},400);
 send({type:'ready'});
 })();</script>
 </body>

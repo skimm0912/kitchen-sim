@@ -28,9 +28,11 @@ function paint(c,a,b,bg,fg,line){
   const fit=(t,s,y)=>{g.font='700 '+s+'px '+FONT;const w=g.measureText(t).width;if(w>W*.9)g.font='700 '+s*W*.9/w+'px '+FONT;g.fillText(t,W/2,y)};
   if(b){fit(a,H*.5,H*.36);fit(b,H*.27,H*.77)}else fit(a,H*.62,H*.53);
 }
+const signs=[];let zhOnly=false,building=false; // 中文: bỏ dòng tiếng Việt trên biển
+const words2=(a,b)=>zhOnly?[a.split(' · ')[0],'']:[a,b];
 function sign(a,b,w,h,bg,fg,line,two){
-  const c=document.createElement('canvas');c.width=Math.max(160,Math.min(512,Math.round(w*6)));c.height=Math.round(c.width*h/w);paint(c,a,b,bg,fg,line);
-  const t=new T.CanvasTexture(c);t.anisotropy=4;t.minFilter=T.LinearFilter;t.generateMipmaps=false;
+  const c=document.createElement('canvas');c.width=Math.max(160,Math.min(512,Math.round(w*6)));c.height=Math.round(c.width*h/w);paint(c,...words2(a,b),bg,fg,line);
+  const t=new T.CanvasTexture(c);if(building&&(b||a.includes(' · ')))signs.push([c,t,a,b,bg,fg,line]);t.anisotropy=4;t.minFilter=T.LinearFilter;t.generateMipmaps=false;
   const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,transparent:true}));m.userData={c,t};
   if(!two)return m;
   const g=new T.Group(),n=m.clone();n.rotation.y=Math.PI;m.position.z=.6;n.position.z=-.6;g.add(m,n);g.userData=m.userData;return g;
@@ -207,7 +209,7 @@ const V=window.View3D={
   SOLID:SOLID3,
   async init(el,data,calls){
     box=el;cb=calls;items=data.items;T=window.THREE;
-    const words=Object.values(items).map(t=>t.zh+t.vi).join('')+'上層下層冷藏冷凍退冰還沒菜口麵區烤區電磁爐烤箱洗碗門口煮大鍋麵燉牛肉巴沙魚雞米花薯條厚切雞排雞隻đơnlòmónxongngăntrêndưới';
+    const words=Object.values(items).map(t=>t.zh+t.vi).join('')+'上層下層冷藏冷凍退冰還沒菜口麵區烤區電磁爐烤箱洗碗門口煮大鍋麵燉牛肉巴沙魚雞米花薯條厚切雞排雞隻單đơnlòmónxongngăntrêndưới';
     await Promise.race([Promise.all(['"Noto Sans TC"','"Be Vietnam Pro"'].map(f=>document.fonts.load('700 40px '+f,words))).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);
     R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setClearColor(0xeef0ee);box.prepend(R.domElement);
     scene=new T.Scene();cam=new T.PerspectiveCamera(70,1,3,2600);cam.rotation.order='YXZ';scene.add(cam);
@@ -215,11 +217,11 @@ const V=window.View3D={
     scene.add(new T.HemisphereLight(0xffffff,0xe6dccb,.86));const s=new T.DirectionalLight(0xfff4e0,.24);s.position.set(.5,1,.8);scene.add(s);
     const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(255,255,255,.7)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);
     puff=new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,opacity:.5});
-    build();hands=new T.Group();cam.add(hands);controls();
+    zhOnly=data.lang==='zh';building=true;build();building=false;hands=new T.Group();cam.add(hands);controls();
     R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();cb.lost()});
     new ResizeObserver(()=>V.size()).observe(box);V.size();ready=true;
   },
-  get ready(){return ready}, get target(){return target},
+  get ready(){return ready}, lang(l){zhOnly=l==='zh';for(const [c,t,a,b,...o] of signs){paint(c,...words2(a,b),...o);t.needsUpdate=true}}, get target(){return target},
   size(){const w=box.clientWidth,h=box.clientHeight;if(!w||!h||!R)return;R.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?74:62;cam.updateProjectionMatrix();if(ready)R.render(scene,cam)},
   reset(){yaw=Math.PI+.35;pitch=-.12;focus=null;glow.visible=false;box.querySelector('.act').hidden=true;V.goal(null);V.stop()},
   look(y,p){if(y!=null)yaw=y;if(p!=null)pitch=p;return[yaw,pitch]},
@@ -258,7 +260,7 @@ const V=window.View3D={
       // đích ở ngoài tầm nhìn: mũi tên ở mép báo nên quay sang hướng nào
       const w=box.querySelector('.way'),near=Math.hypot(t.at[0]-me.x,t.at[2]-me.y)<130,n=near?[t.at[0],t.at[2]]:t.next||t.to;
       let a=Math.atan2(-(n[0]-me.x),-(n[1]-me.y))-yaw;a=Math.atan2(Math.sin(a),Math.cos(a));const off=Math.abs(a)>cam.fov*Math.PI/360*Math.min(1,cam.aspect)*.9;
-      w.hidden=!off;if(off){w.classList.toggle('l',a>0);w.textContent=a>0?'◀ Quay trái':'Quay phải ▶'}
+      w.hidden=!off;if(off){w.classList.toggle('l',a>0);w.textContent=a>0?(zhOnly?'◀ 左轉':'◀ Quay trái'):(zhOnly?'右轉 ▶':'Quay phải ▶')}
     }
     if(now-lastFocus>90){lastFocus=now;look()}
     R.render(scene,cam);

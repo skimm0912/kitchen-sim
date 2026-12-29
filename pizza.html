@@ -1447,12 +1447,12 @@ body.combo #grid .lane:before{bottom:1px;height:4px}body.combo #grid .lane .ride
 }</style>
 <script>(()=>{
 const Z='pizza', send=m=>parent.postMessage({z:Z,...m},'*');
-let combo=false,tut=false,walk=false;
+let combo=false,tut=false,walk=false,lang='vi'; const L=(v,z)=>lang==='zh'?z:v;
 
 // Kho tại quầy: hết thì phải đi lấy ở tủ trên bản đồ
 const FULL=8, stk={crust:0,sauce:0,cheese:0,fdough:0,sausage:0,mascarpone:0,cheesePowder:0,egg:0,mozz:0,garlicButter:0,rapeflower:0,pesto:0,bacon:0}; let easy=true;
 const AT={crust:'冷凍下層',sauce:'冷藏上層',mascarpone:'冷藏上層',fdough:'冷藏下層',cheese:'大冰箱冷藏上層',egg:'大冰箱冷藏上層',cheesePowder:'大冰箱冷凍上層',mozz:'大冰箱冷凍上層',garlicButter:'大冰箱還沒退冰上層',sausage:'退冰上層',rapeflower:'退冰上層',pesto:'退冰上層',bacon:'退冰上層'};
-const vn=k=>AT[k].replace('大冰箱','tủ lớn phần ').replace('上層',' ngăn trên (上層)').replace('下層',' ngăn dưới (下層)');
+const vn=k=>lang==='zh'?AT[k]:AT[k].replace('大冰箱','tủ lớn phần ').replace('上層',' ngăn trên (上層)').replace('下層',' ngăn dưới (下層)');
 const mark=()=>{for(const k in stk)document.querySelectorAll(`#grid .cell[data-id="${k}"]`).forEach(b=>{b.dataset.stk=stk[k]>0?stk[k]:'缺貨';b.classList.toggle('out',stk[k]<=0);});};
 const add=addTable; addTable=()=>{if(!tut)add();};
 const table=randomTable; randomTable=()=>combo?table().slice(0,easy?3:4):table();
@@ -1464,21 +1464,21 @@ const pick0=onPick; onPick=(id,btn)=>{const it=cur();
 let lit='';
 function coach(){
   const it=cur(); let id='',t='',need=null;
-  if(it&&it.status==='cook')t='Pizza đang trong lò. Đợi lò báo xong (khoảng 15 giây).';
-  else if(it&&it.slots)t='Chạm lần lượt vào các vòng đứt nét trên bánh để đặt nguyên liệu.';
+  if(it&&it.status==='cook')t=L('Pizza đang trong lò. Đợi lò báo xong (khoảng 15 giây).','披薩在烤箱裡，等烤好（約 15 秒）。');
+  else if(it&&it.slots)t=L('Chạm lần lượt vào các vòng đứt nét trên bánh để đặt nguyên liệu.','依序點餅皮上的虛線圈，把食材放上去。');
   else if(it&&it.status==='prep'&&it.d.steps[it.step]){const k=it.d.steps[it.step].ing,n=COOK[k]?COOK[k].label:ING[k].zh;
-    if(k in stk&&stk[k]<=0){need=k; t=n+' ở quầy hết rồi. Phải ra '+vn(k)+' lấy: bấm ← Rời khu.';}
-    else{id=k; t=COOK[k]?'Đưa bánh vào lò: chạm '+n+' đang sáng.':'Chạm ô '+n+' đang sáng.';}}
+    if(k in stk&&stk[k]<=0){need=k; t=L(n+' ở quầy hết rồi. Phải ra '+vn(k)+' lấy: bấm ← Rời khu.','工作檯的「'+n+'」沒了，要去'+vn(k)+'拿：按「← 離開」。');}
+    else{id=k; t=COOK[k]?L('Đưa bánh vào lò: chạm '+n+' đang sáng.','送進烤箱：點亮著的「'+n+'」。'):L('Chạm ô '+n+' đang sáng.','點亮著的「'+n+'」。');}}
   if(id!==lit){lit=id; if(id)lightNext();}
   document.querySelectorAll('#grid [data-id]').forEach(b=>b.classList.toggle('guide',b.dataset.id===id));
   return {t,need};
 }
 const finished=cookFinished;
-cookFinished=it=>{finished(it); if(combo) send({type:'alert',text:'Lò pizza xong: '+it.d.zh});};
+cookFinished=it=>{finished(it); if(combo) send({type:'alert',text:L('Lò pizza xong: ','披薩烤好了：')+it.d.zh});};
 addEventListener('message',e=>{if(e.source!==parent)return; const c=e.data.cmd;
   if(c==='look')lit='';
   if(c==='refill'&&stk&&c&&e.data.k in stk){stk[e.data.k]=FULL; mark();}
-  if(c==='start'){combo=true; tut=!!e.data.tut; walk=!!e.data.walk; easy=e.data.easy; for(const k in stk)stk[k]=easy?4+rnd(3):2+rnd(3); document.body.classList.add('combo'); if(tut){for(const k in stk)stk[k]=FULL; stk.cheese=0;} startShift(tut?['P_MARG']:randomTable()); state.shift.end=Infinity;}
+  if(c==='start'){lang=e.data.lang; combo=true; tut=!!e.data.tut; walk=!!e.data.walk; easy=e.data.easy; for(const k in stk)stk[k]=easy?4+rnd(3):2+rnd(3); document.body.classList.add('combo'); if(tut){for(const k in stk)stk[k]=FULL; stk.cheese=0;} startShift(tut?['P_MARG']:randomTable()); state.shift.end=Infinity;}
   if(c==='pause') $('ovCard').classList.add('on');
   if(c==='resume') $('ovCard').classList.remove('on');
 });
